@@ -1,0 +1,49 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="aui-viewport" content="mode=fixed,width=960,height=540,scale=fit,min-zoom=0.75,max-zoom=1.5,user-scalable=true">
+<meta name="aui-mouse-events" content="intercept">
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#091323df; color:#edf5ff; font-size:16px }
+main { position:absolute; left:30px; top:28px; width:900px; height:484px; display:flex; background:#111d33; border:1px solid #41536b; border-radius:12px; overflow:hidden }
+nav { width:190px; padding:22px 14px; background:#0b162a }
+.brand { color:#86ffcf; font-size:19px; margin:6px 0 34px 8px; font-weight:bold }
+button { color:#cce4f3; background:#20334d; border:1px solid #395574; border-radius:5px; padding:7px 12px; font-size:15px; white-space:nowrap }
+button:hover { color:#fff; background:#285565; border-color:#85ffcf }
+.tab { display:block; width:160px; text-align:left; margin-bottom:10px; padding:13px }
+.active { background:#14433f; color:#85ffcf; border-color:#68cdb1 }
+.danger { color:#ffd694; border-color:#886844 }
+.primary { background:#85ffcf; color:#0b2030; font-weight:bold }
+.railfoot { position:absolute; left:22px; bottom:22px; color:#829fbd; font-size:13px }
+section { width:708px; padding:22px }
+header,.row,.tools { display:flex; align-items:center; gap:8px }
+header { height:40px; border-bottom:1px solid #37516b; padding-bottom:12px }
+#title { flex:1; font-size:23px; font-weight:bold }
+#formation,.accent { color:#85ffcf }
+#list { height:354px; overflow-y:auto; padding-right:8px }
+.row { min-height:48px; padding:7px 6px; border-bottom:1px solid #243752 }
+.name { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.label,.hint { color:#afc7dc; font-size:16px }
+.label { margin:8px 0 3px; color:#89e5cc }
+.tools { margin:6px 0; flex-wrap:wrap }
+.row { min-height:42px; padding:4px 6px }
+button { font-size:16px; padding:6px 9px }
+.tab { padding:12px 7px; font-size:16px }
+.brand { font-size:15px; margin-left:0 }
+.empty { margin:58px 0 20px; text-align:center; font-size:23px }
+.guide { text-align:center; color:#afc7dc }
+.locked,.locked:hover { color:#8396ac; background:#142338; border-color:#283952 }
+.center { display:flex; justify-content:center; gap:12px; margin:22px 0 }
+#feedback { margin-top:7px; padding-top:9px; border-top:1px solid #37516b; color:#ffd694; font-size:14px }
+.chart { position:relative; width:640px; height:174px; background:#0a172b; overflow:hidden; border:1px solid #395574 }
+.grid { position:absolute; background:#1c3149 }
+.pin { position:absolute; width:20px; height:20px; text-align:center; font-size:14px; color:#85ffcf; font-weight:bold }
+.point { width:24px; height:20px; line-height:20px; white-space:nowrap; font-size:12px; font-weight:normal; background:#7a5024; color:#fff1cc; border-radius:7px }
+.origin { color:white }
+</style></head>
+<body><main><nav><div class="brand">TACTICAL TEAM</div>
+<button class="tab" id="tab0"></button><button class="tab" id="tab1"></button>
+<button class="tab" id="tab2"></button><button class="tab" id="tab3"></button>
+<div class="railfoot">MerrySnow<br>ESC / Ctrl + −</div></nav>
+<section><header><div id="title"></div><span id="players"></span><span id="maids"></span><span id="badges"></span><span id="formation"></span></header>
+<div id="list"></div><div id="feedback"></div></section></main></body></html>

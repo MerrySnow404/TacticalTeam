@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="aui-viewport" content="mode=fixed,width=960,height=540,scale=fit,user-scalable=false">
+<style>
+body { margin:0; background:transparent; color:#eef6ff; pointer-events:none }
+#hud { position:absolute; top:14px; width:16em; padding:0.55em 0.75em; background:#0b162ad9; border-left:3px solid #85ffcf; border-radius:4px; font-size:14px }
+.left { left:14px } .right { right:14px }
+#hud.small { font-size:12px } #hud.large { font-size:17px }
+.head,.member { display:flex; align-items:center; justify-content:space-between; gap:0.5em }
+.head { color:#85ffcf; font-weight:bold }
+.member { margin-top:0.35em; padding-top:0.3em; border-top:1px solid #36516b }
+.name { flex:1; min-width:0 }
+.name,.urgent { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.state { color:#c8d8e8 } .urgent { color:#ffd694 }
+</style></head><body>
+<section id="hud" class="left"><div class="head"><span id="team"></span><span id="count"></span></div><div id="notice" class="urgent"></div><div id="rows"></div></section>
+</body></html>

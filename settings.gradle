@@ -1,0 +1,5 @@
+rootProject.name = 'Tactical Team'
+
+includeBuild('common') {
+    name = 'common'
+}

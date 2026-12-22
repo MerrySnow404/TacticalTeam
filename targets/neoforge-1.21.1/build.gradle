@@ -1,0 +1,104 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+    id 'me.modmuss50.mod-publish-plugin' version '2.1.1'
+}
+
+apply from: file('../../gradle/target-conventions/shared.gradle')
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+commonJava {
+    // Exclude only common files with confirmed differences for this target.
+}
+
+tasks.named('sourcesJar', Jar).configure {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+def autoJsMouseGuard = debug_autojs_version == '1.0.2'
+if (autoJsMouseGuard) {
+    sourceSets.create('mouseGuard') {
+        compileClasspath += sourceSets.main.compileClasspath
+    }
+}
+
+neoForge {
+    version = neoforge_121_version
+
+    runs {
+        client {
+            client()
+            gameDirectory = file('run')
+            if (autoJsMouseGuard) {
+                programArgument '--mixin.config'
+                programArgument 'tacticalteam.devinput.mixins.json'
+            }
+            if (providers.gradleProperty('verifyMouseMixin').isPresent()) {
+                systemProperty 'mixin.debug.export', 'true'
+                systemProperty 'mixin.debug.export.filter', 'net.minecraft.client.MouseHandler'
+            }
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+            if (autoJsMouseGuard) sourceSet(sourceSets.mouseGuard)
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    mavenLocal()
+    maven {
+        name = 'ModrinthRequired'
+        url = 'https://api.modrinth.com/maven'
+    }
+}
+
+dependencies {
+    compileOnly('maven.modrinth:R0bDWFAW:OWz8ZVwo') { transitive = false }
+    runtimeOnly('maven.modrinth:R0bDWFAW:OWz8ZVwo') { transitive = false }
+    compileOnly('maven.modrinth:SzzJttH8:ynVt8gti') { transitive = false }
+    runtimeOnly('maven.modrinth:SzzJttH8:ynVt8gti') { transitive = false }
+    compileOnly('maven.modrinth:UfPdUeGy:zvKYAERu') { transitive = false }
+    runtimeOnly('maven.modrinth:UfPdUeGy:zvKYAERu') { transitive = false }
+}
+
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+
+tasks.named('processResources', ProcessResources).configure {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    def replaceProperties = [
+            minecraft_version     : neoforge_121_minecraft_version,
+            neoforge_version      : neoforge_121_version,
+            neoforge_version_range: neoforge_121_version_range,
+            mod_id                : mod_id,
+            mod_name              : mod_name,
+            mod_license           : mod_license,
+            mod_version           : mod_version,
+            mod_authors           : mod_authors,
+            mod_description       : mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties + [project: project]
+    }
+}
+
+apply from: file('../../gradle/target-conventions/hot-debug.gradle')
+if (autoJsMouseGuard) {
+    sourceSets.mouseGuard.compileClasspath += configurations.hotDebugRuntime
+    tasks.named('runClient') { dependsOn tasks.named('mouseGuardClasses') }
+}
+apply from: file('../../gradle/target-conventions/publish.gradle')

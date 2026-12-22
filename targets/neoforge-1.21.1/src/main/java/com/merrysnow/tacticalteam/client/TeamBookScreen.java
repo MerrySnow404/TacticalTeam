@@ -1,0 +1,431 @@
+package com.merrysnow.tacticalteam.client;
+
+import com.merrysnow.tacticalteam.net.TeamWire;
+import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.screen.ApricityScreen;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+
+public final class TeamBookScreen extends ApricityScreen {
+    private final List<Runnable> actions = new ArrayList<>();
+    private Element panel;
+    private CompoundTag state;
+    private int page;
+    private String previous = "", pending = "";
+    private boolean dirty = true;
+
+    public TeamBookScreen(String path) {
+        super(path);
+        setPauseGame(false);
+    }
+
+    static TeamBookScreen crew() {
+        TeamBookScreen book = new TeamBookScreen("screens/tacticalteam/team_book.html");
+        book.page = 2;
+        return book;
+    }
+
+    private static String t(String cn, String en) {
+        return Minecraft.getInstance().getLanguageManager().getSelected().startsWith("zh_") ? cn : en;
+    }
+
+    private static String safe(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+    }
+
+    private String title(int i) {
+        return switch (i) {
+            case 0 -> t("小队编成", "Roster");
+            case 1 -> t("共享地图", "Field map");
+            case 2 -> t("协作信号", "Coordination");
+            default -> t("指挥设置", "Settings");
+        };
+    }
+
+    @Override public boolean keyPressed(int key, int scan, int modifiers) {
+        if (CommandWheel.CEASE.matches(key, scan)) { CommandWheel.cease(); return true; }
+        if (!CommandWheel.BOOK.matches(key, scan) && !CommandWheel.CREW.matches(key, scan)) return super.keyPressed(key, scan, modifiers);
+        onClose();
+        return true;
+    }
+
+    private net.minecraft.locale.Language renderedLanguage;
+
+    @Override public void render(GuiGraphics g, int x, int y, float partial) {
+        Document doc = getLinkedDocument();
+        if (doc != null && !doc.isDisposed()) {
+            Element list = doc.getElementById("list");
+            var language = net.minecraft.locale.Language.getInstance();
+            boolean newPanel = list != panel;
+            if (list != null && (newPanel || language != renderedLanguage)) {
+                renderedLanguage = language;
+                panel = list;
+                previous = "";
+                dirty = true;
+                for (int i = 0; i < 4; i++) {
+                    int n = i;
+                    Element tab = doc.getElementById("tab"+i);
+                    tab.setTextContent("0"+(i+1)+"   "+title(i));
+                    if (!newPanel) continue;
+                    tab.addEventListener("click", e -> {
+                        if (n != 0 && state.getString("team").isEmpty()) {
+                            doc.getElementById("feedback").setTextContent(I18n.get("tt.empty.locked"));
+                            return;
+                        }
+                        page = n;
+                        pending = "";
+                        panel.setScrollTop(0);
+                        dirty = true;
+                    });
+                }
+            }
+            if (list != null && (dirty || state != TeamWire.state())) {
+                dirty = false;
+                state = TeamWire.state();
+                paint(doc);
+            }
+        }
+        super.render(g,x,y,partial);
+    }
+
+    private List<CompoundTag> rows(String key) {
+        return state.getList(key,Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast).toList();
+    }
+
+    private boolean leader() { return state.getString("self").equals(state.getString("leader")); }
+
+    private boolean readOnly() {
+        return minecraft.player == null || minecraft.player.isSpectator();
+    }
+
+    private String button(String label, String style, Runnable action) {
+        if (readOnly()) return "";
+        String id = "cmd"+actions.size();
+        actions.add(action);
+        return "<button id='"+id+"' class='"+style+"'>"+safe(label)+"</button>";
+    }
+
+    private String send(String label, String action, String id, String value) {
+        String token = action+id;
+        boolean warning = switch (action) {
+            case "disband", "leave", "kick", "transfer", "unbind" -> true;
+            default -> false;
+        };
+        boolean armed = pending.equals(token);
+        return button(armed ? t("确定？", "Confirm?") : label, warning ? "danger" : "", () -> {
+            if (warning && !armed) pending = token;
+            else {
+                pending = "";
+                TeamWire.send(action, id.isEmpty() ? null : UUID.fromString(id), value);
+            }
+            dirty = true;
+        });
+    }
+
+    private String cmd(String label, String action) { return send(label,action,"",""); }
+    private String row(String name, String controls) {
+        return "<div class='row'><span class='name'>"+safe(name)+"</span>"+controls+"</div>";
+    }
+    private String label(String name) { return "<div class='label'>"+safe(name)+"</div>"; }
+
+    private void paint(Document d) {
+        boolean inTeam = !state.getString("team").isEmpty();
+        if (!inTeam) page = 0;
+        if (!inTeam || readOnly()) pending = "";
+        for (int i=0; i<4; i++) {
+            String style = i == page ? "tab active" : inTeam ? "tab" : "tab locked";
+            d.getElementById("tab"+i).setAttribute("class", style);
+        }
+        d.getElementById("title").setTextContent(title(page));
+        d.getElementById("players").setTextContent(inTeam ? rows("players").size()+t(" 人", " P") : "");
+        d.getElementById("maids").setTextContent(inTeam ? rows("maids").size()+t(" 女仆", " M") : "");
+        d.getElementById("badges").setTextContent(inTeam ? "LV. "+Integer.bitCount(state.getInt("badges")) : "");
+        d.getElementById("formation").setTextContent(inTeam ? formation(state.getString("formation")) : "");
+        String invite = state.getString("invite");
+        long remaining = state.getLong("until") - state.getLong("now");
+        boolean invited = !invite.isEmpty() && remaining > 0;
+        String result = state.getString("result");
+        boolean showHint = result.isEmpty() || "refresh".equals(state.getString("action"))
+                || (!inTeam && "ok".equals(result) && (invited || !"decline".equals(state.getString("action"))));
+        String hint = state.isEmpty() ? "" : I18n.get(inTeam ? "tt.empty.tip" : "tt.empty.locked");
+        d.getElementById("feedback").setTextContent(readOnly() ? feedback("spectator") :
+                !pending.isEmpty() ? t("再次点击以确认操作", "Click again to confirm") :
+                showHint ? hint : feedback(result));
+        actions.clear();
+        String html;
+        if (state.isEmpty()) html = label(I18n.get("tt.empty.state"));
+        else if (!inTeam) {
+            String guide = readOnly() ? I18n.get("tt.empty.locked") : invited
+                    ? I18n.get("tt.empty.invited", (remaining + 19) / 20) : I18n.get("tt.empty.guide");
+            html = "<div class='empty'>"+safe(I18n.get("tt.empty.team"))+"</div>"
+                    + "<div class='guide'>"+safe(guide)+"</div><div class='center'>"+cmd(t("创建小队", "Create squad"),"create");
+            if (invited) {
+                html += send(t("接受邀请", "Accept invite"),"accept",invite,"");
+                html += cmd(t("拒绝邀请", "Decline invite"),"decline");
+            }
+            html += "</div>";
+        } else html = switch (page) {
+            case 1 -> map();
+            case 2 -> signals();
+            case 3 -> settings();
+            default -> roster();
+        };
+        if (previous.equals(html)) return;
+        previous = html;
+        double scroll = panel.getScrollTop();
+        panel.setInnerHTML(html);
+        panel.setScrollTop(scroll);
+        for (int i=0; i<actions.size(); i++) {
+            int index = i;
+            Element control = d.getElementById("cmd"+i);
+            if (control != null) control.addEventListener("click", e -> {
+                if (!readOnly() && index < actions.size()) actions.get(index).run();
+            });
+        }
+    }
+
+    private String roster() {
+        String self = state.getString("self");
+        StringBuilder out = new StringBuilder(label(t("成员与伙伴", "Members and companions")));
+        for (String key : List.of("players", "maids")) for (CompoundTag member : rows(key)) {
+            String id = member.getString("id");
+            boolean maid = key.equals("maids"), mine = self.equals(member.getString("owner"));
+            String buttons = "";
+            if (maid && (mine || leader())) buttons += scope("one", id, t("选中", "Select"));
+            if (mine) {
+                boolean dawn = "dawn".equals(member.getString("group"));
+                buttons += send(dawn ? t("晨星 → 晚星", "Dawn → Dusk") : t("晚星 → 晨星", "Dusk → Dawn"),"group",id,dawn ? "dusk" : "dawn");
+                buttons += send(t("解绑", "Unbind"),"unbind",id,"");
+            } else if (!maid && leader() && !self.equals(id)) {
+                buttons += send(t("转交", "Transfer"),"transfer",id,"")+send(t("移除", "Remove"),"kick",id,"");
+            }
+            for (CompoundTag down : rows("down")) if (id.equals(down.getString("id")) && !id.equals(self)) {
+                buttons += send(t("救援", "Revive")+" "+down.getInt("progress")*100/60+"%","rescue",id,"");
+            }
+            String name = (id.equals(state.getString("leader")) ? "★ " : "")+member.getString("name");
+            String hp = member.getBoolean("online") ? " · "+Math.round(member.getFloat("hp"))+" HP" : " · "+I18n.get("tt.status.offline");
+            out.append(row(name+hp,buttons));
+            String role = member.getString("crewRole");
+            if (mine && !role.isEmpty()) {
+                String next = switch (role) { case "passenger" -> "gunner"; case "gunner" -> "auto"; default -> "passenger"; };
+                out.append(row(t("岗位偏好", "Crew preference"), send(I18n.get("tt.crew." + role) + " → "
+                        + I18n.get("tt.crew." + next), "crew_role", id, next)));
+            }
+            if (maid && (mine || leader()) && ("go".equals(member.getString("order"))
+                    || "regroup".equals(member.getString("order")))) {
+                out.append(row(name, send(t("取消移动", "Cancel movement"), "cancel_move", id, "one")));
+            }
+        }
+        long owned = rows("maids").stream().filter(m -> self.equals(m.getString("owner"))).count();
+        out.append(label(t("我的编成", "My companions")+"  "+owned+" / 3"));
+        if (owned >= 3) {
+            out.append(row(t("每人最多编入 3 名女仆，替换前请先解绑一名。", "Limit: 3 companions per player. Unbind one to make room."),""));
+        } else {
+            for (CompoundTag m : rows("nearby")) out.append(row(m.getString("name"), send(t("编入", "Bind"),"bind",m.getString("id"),"")));
+            if (rows("nearby").isEmpty()) out.append(row(t("8 格内暂无可编入的女仆", "No eligible companions within 8 blocks"),""));
+        }
+        for (CompoundTag p : rows("candidates")) out.append(row(p.getString("name"),send(t("邀请", "Invite"),"invite",p.getString("id"),"")));
+        out.append("<div class='tools'>").append(leader() ? cmd(t("解散小队", "Disband"),"disband") : cmd(t("离队", "Leave"),"leave"));
+        if (!rows("down").isEmpty()) out.append(cmd(t("停止救援", "Stop rescue"),"rescue"));
+        return out.append("</div>").toString();
+    }
+
+    private String map() {
+        long now = state.getLong("now");
+        long active = state.getLong("surveyUntil") - now;
+        long cooldown = state.getLong("surveyCooldown") - now;
+        String control;
+        if (active > 0) {
+            control = cmd(t("结束观察", "End survey")+" · "+(active+19)/20+" s", "survey_stop");
+        } else if (cooldown > 0) {
+            control = "<span class='hint'>"+t("冷却 ", "Cooldown ")+(cooldown+19)/20+" s</span>";
+        } else if (!minecraft.options.getCameraType().isFirstPerson()) {
+            control = "<span class='hint'>"+t("请切换至第一人称", "Use first person")+"</span>";
+        } else {
+            control = button(t("伴飞观察", "Survey view"), "active", () -> {
+                TeamWire.send("survey", null, "");
+                onClose();
+            });
+        }
+        StringBuilder out = new StringBuilder(row(t("观察范围 32 格 · 时限 20 秒", "32 block radius · 20 seconds"),control));
+        out.append(label(t("北 ↑   每格 8 米   /   + 自己    ◆ 队员    数字 标记", "N ↑   8 m grid   /   + You    ◆ Team    01–16 Pins")));
+        out.append("<div class='chart'>");
+        for (int x=0; x<640; x+=40) out.append("<div class='grid' style='left:").append(x).append("px;top:0;width:1px;height:174px'></div>");
+        for (int z=7; z<174; z+=40) out.append("<div class='grid' style='top:").append(z).append("px;left:0;height:1px;width:640px'></div>");
+        var player = Minecraft.getInstance().player;
+        for (String group : List.of("players", "maids", "marks")) {
+            int index = 0;
+            for (CompoundTag item : rows(group)) {
+                index++;
+                if (player == null || !item.getBoolean("same") || "suspended".equals(item.getString("state"))
+                        || state.getString("self").equals(item.getString("id"))) continue;
+                double x = (item.getDouble("x")-player.getX())*5;
+                double z = (item.getDouble("z")-player.getZ())*5;
+                double divisor = Math.max(1, Math.max(Math.abs(x)/305, Math.abs(z)/74));
+                boolean pin = group.equals("marks");
+                out.append("<div class='pin ").append(pin ? "point" : "").append("' style='left:")
+                        .append((pin ? 308 : 310)+Math.round(x/divisor)).append("px;top:").append(77+Math.round(z/divisor))
+                        .append("px'>").append(pin ? Integer.toString(index) : "◆").append("</div>");
+            }
+        }
+        out.append("<div class='pin origin' style='left:310px;top:77px'>+</div></div>");
+        out.append(label(t("共享点位  /  X · Y · Z", "Waypoints  /  X · Y · Z")+"     "+rows("marks").size()+" / 16"));
+        int index = 0;
+        for (CompoundTag m : rows("marks")) {
+            String id = m.getString("id");
+            index++;
+            boolean suspended = "suspended".equals(m.getString("state"));
+            String coords = m.getBoolean("same") ? Math.round(m.getDouble("x"))+" · "+Math.round(m.getDouble("y"))+" · "+Math.round(m.getDouble("z")) : m.getString("dimension");
+            if (suspended) coords = t("等待重新加载", "Unloaded");
+            long seconds = Math.max(0, (m.getLong("until") - now + 19) / 20);
+            String buttons = "<span class='hint'>"+seconds+" s</span>";
+            if (leader() && !suspended && m.getBoolean("same")) buttons += send(t("分配", "Assign"),"assign",id,"");
+            if (leader() || m.getString("author").equals(state.getString("self"))) buttons += send(t("删除", "Remove"),"unmark",id,"");
+            String quantity = m.getInt("count") > 1 ? " ×"+m.getInt("count") : "";
+            String kind = switch (m.getString("kind")) {
+                case "resource" -> t("资源", "Resource");
+                case "partner" -> t("伙伴", "Ally");
+                case "down" -> t("倒地", "Down");
+                case "place" -> t("地点", "Place");
+                default -> t("实体", "Entity");
+            };
+            out.append(row(index+"  /  "+kind+" · "+m.getString("name")+quantity+"    "+coords,buttons));
+        }
+        if (rows("marks").isEmpty()) out.append(row(t("返回世界按 V 共享标记", "Press V in the world to share a point"),""));
+        return out.toString();
+    }
+
+    private String feedback(String result) {
+        String action = state.getString("action");
+        if (!"ok".equals(result)) return CommandFeedback.rejection(action, result);
+        return switch (action) {
+            case "bind" -> t("女仆已编入", "Companion added");
+            case "mark" -> t("已共享标记", "Waypoint shared");
+            case "pulse" -> t("信号已发送", "Pulse sent");
+            case "formation" -> t("阵型已更新", "Formation updated");
+            case "invite" -> t("邀请已发送，30 秒内有效", "Invitation sent · valid for 30 seconds");
+            case "decline" -> t("已拒绝邀请", "Invitation declined");
+            default -> t("操作成功", "Done");
+        };
+    }
+
+    private String signals() {
+        String session = state.getString("signalId");
+        long remaining = state.getLong("prepareUntil") - state.getLong("now");
+        String timer = remaining > 0 ? " · " + ((remaining + 19) / 20) + " s" : "";
+        StringBuilder out = new StringBuilder();
+        if (state.getBoolean("crewEnabled")) {
+            out.append(row(t("载具岗位", "Vehicle crew"), cmd(t("我的全员停火", "Cease fire · my crew"), "cease_all")));
+            for (CompoundTag m : rows("maids")) {
+                if (!state.getString("self").equals(m.getString("owner"))) continue;
+                String duty = m.getString("duty"), id = m.getString("id");
+                String title = m.getString("name") + " · " + (duty.isEmpty() ? I18n.get("tt.crew.no_station")
+                        : "#" + m.getInt("seat") + " " + I18n.get("tt.crew." + duty));
+                String token = m.getString("stationToken");
+                String controls = "";
+                if (!token.isEmpty()) {
+                    if (!m.getBoolean("guard")) controls = send(t("守护并授权", "Guard + engage"), "guard", id, "one");
+                    else if (!m.getBoolean("authorized")) controls = send(t("允许交战", "Engage"), "engage", id, token);
+                    controls += send(t("停火", "Cease fire"), "cease", id, "");
+                }
+                out.append(row(title, controls));
+            }
+        }
+        out.append(label(t("同步点", "Signal points") + timer));
+        for (CompoundTag s : rows("signals")) {
+            String name = t("已过期点位", "Expired waypoint");
+            for (CompoundTag m : rows("marks")) if (s.getString("id").equals(m.getString("id"))) name = m.getString("name");
+            String status = switch (s.getString("status")) {
+                case "ready" -> t("准备就绪", "Ready");
+                case "lost" -> t("已丢失", "Lost");
+                default -> t("等待确认", "Awaiting confirmation");
+            };
+            for (String group : List.of("players", "maids")) for (CompoundTag member : rows(group)) {
+                if (member.getString("id").equals(s.getString("member"))) name += " · "+member.getString("name");
+            }
+            String controls = "";
+            if (s.getBoolean("mine") && !"lost".equals(s.getString("status"))) {
+                boolean ready = "ready".equals(s.getString("status"));
+                controls = send(ready ? t("撤回", "Unready") : t("确认", "Ready"),
+                        ready ? "unready" : "ready", s.getString("id"), session);
+            }
+            if (leader() || s.getBoolean("mine")) controls += send(t("取消", "Cancel"),"cancel",s.getString("id"),session);
+            out.append(row(name+" · "+status, controls));
+        }
+        long cooldown = state.getLong("syncUntil") - state.getLong("now");
+        out.append("<div class='tools'>");
+        if (cooldown > 0) {
+            out.append("<span class='accent'>").append(t("已发送 · 冷却 ", "Pulse sent · Cooldown "))
+                    .append((cooldown+19)/20).append(" s</span>");
+        } else if (rows("signals").isEmpty()) {
+            out.append(t("在共享地图中分配标记", "Assign a waypoint on the field map"));
+        } else {
+            if (leader()) out.append(send(t("发送信号", "Send pulse"),"pulse","",session));
+        }
+        if (leader() && !rows("signals").isEmpty()) out.append(send(t("全部取消", "Cancel all"),"cancel","",session));
+        out.append("</div>").append(label(t("小队支援", "Support")));
+        for (CompoundTag s : rows("support")) {
+            String action = s.getString("action");
+            long left = s.getLong("cooldown");
+            String control = !s.getBoolean("unlocked") ? "<span class='hint'>"+t("未解锁", "Locked")+"</span>"
+                    : left > 0 ? "<span class='accent'>"+(left+19)/20+" s</span>" : send(t("请求", "Request"),"support","",action);
+            String title = I18n.get("tt.support."+action);
+            if ("discover".equals(action) && s.getBoolean("unlocked")) {
+                title += t(" · 已发现 ", " · Explored ") + state.getInt("areaCount");
+            }
+            out.append(row(title,control));
+        }
+        out.append(label(t("通信", "Comms")));
+        for (CompoundTag c : rows("comm")) out.append(row(SquadHud.caption(c),""));
+        return out.toString();
+    }
+
+    private String scope(String key, String id, String text) {
+        UUID who = id.isEmpty() ? null : UUID.fromString(id);
+        boolean on = CommandWheel.scope.equals(key) && java.util.Objects.equals(CommandWheel.selected, who);
+        return button(text, on ? "active" : "", () -> {
+            CommandWheel.selected = who;
+            CommandWheel.scope = key;
+            dirty = true;
+        });
+    }
+
+    private String formation(String key) {
+        return switch(key) {
+            case "fan" -> t("扇形", "Fan");
+            case "row" -> t("横排", "Row");
+            case "column" -> t("纵列", "Column");
+            default -> "—";
+        };
+    }
+
+    private String settings() {
+        if (readOnly()) return label(feedback("spectator"));
+        StringBuilder out = new StringBuilder(label(t("指令范围", "Command scope"))).append("<div class='tools'>");
+        for (String key : List.of("all","dawn","dusk")) out.append(scope(key,"",I18n.get("tt."+key)));
+        out.append("</div>").append(label(t("队伍阵型", "Formation"))).append("<div class='tools'>");
+        if (leader()) for (String key : List.of("fan","row","column")) out.append(send(formation(key),"formation","",key));
+        else out.append(t("仅队长可更改阵型", "Only the leader can change formation"));
+        out.append("</div>").append(label(t("小队面板", "Squad HUD"))).append("<div class='tools'>");
+        for (HudOptions option : HudOptions.values()) {
+            String key = option.value();
+            String name = switch (option) {
+                case MODE -> t("显示", "Mode");
+                case SIDE -> t("位置", "Side");
+                case SIZE -> t("大小", "Size");
+                case MARKERS -> t("标记", "Markers");
+                case SUBTITLES -> t("字幕", "Captions");
+                case TONE -> t("语气", "Tone");
+            };
+            out.append(button(name+": "+I18n.get("tt.hud.value."+key), "", () -> { option.next(); dirty = true; }));
+        }
+        return out.append("</div>").toString();
+    }
+}
