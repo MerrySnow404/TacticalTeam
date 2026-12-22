@@ -6,7 +6,10 @@ import com.sighs.apricityui.screen.ApricityScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
+import com.sighs.apricityui.element.Canvas;
+import com.sighs.apricityui.canvas.CanvasRenderingContext2D;
+import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.layout.Position;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
@@ -18,21 +21,25 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = "tacticalteam", value = Dist.CLIENT)
-public final class CommandWheel extends Screen {
+public final class CommandWheel extends ApricityScreen {
     private static final String CATEGORY = "key.categories.tacticalteam";
     private static final KeyMapping WHEEL = new KeyMapping("key.tacticalteam.wheel", GLFW.GLFW_KEY_G, CATEGORY);
     private static final KeyMapping MARK = new KeyMapping("key.tacticalteam.mark", GLFW.GLFW_KEY_V, CATEGORY);
     private static final KeyMapping READY = new KeyMapping("key.tacticalteam.ready", GLFW.GLFW_KEY_B, CATEGORY);
     static final KeyMapping BOOK = new KeyMapping("key.tacticalteam.book", GLFW.GLFW_KEY_H, CATEGORY);
     private static final String[] ACTIONS = {"go", "guard", "regroup", "hold"};
-    private static final int MINT = 0xff85ffcf;
     static String scope = "all";
     static UUID selected;
-    private double dx, dy;
     private int index = -1;
+    private Canvas dial;
+    private int lastStyle = -1;
+    private int lastCount = -1;
+    private boolean lastCooldown;
 
     public CommandWheel() {
-        super(Component.translatable("key.tacticalteam.wheel"));
+        super("screens/tacticalteam/command_wheel.html");
+        setPauseGame(false);
+        setShowDefaultBackground(false);
     }
 
     static final KeyMapping CREW = new KeyMapping("key.tacticalteam.crew", GLFW.GLFW_KEY_LEFT_BRACKET, CATEGORY);
@@ -102,17 +109,13 @@ public final class CommandWheel extends Screen {
         return false;
     }
 
-    @Override public boolean isPauseScreen() { return false; }
-
     @Override
     public void mouseMoved(double x, double y) {
-        dx = (x - width / 2) / wheelScale();
-        dy = (y - height / 2) / wheelScale();
-        index = dx * dx + dy * dy < 22 * 22 ? -1 : sector(dx, dy);
-    }
-
-    private int wheelScale() {
-        return Math.clamp(Math.min(width / 360, height / 320), 1, 4);
+        Document doc = getLinkedDocument();
+        if (doc == null || doc.isDisposed()) return;
+        Position point = doc.guiToDocumentPosition(new Position(x, y));
+        double dx = point.x - 480, dy = point.y - 270;
+        index = dx * dx + dy * dy < 50 * 50 ? -1 : sector(dx, dy);
     }
 
     private static int sector(double x, double y) {
@@ -165,51 +168,85 @@ public final class CommandWheel extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-        g.fill(0, 0, width, height, 0x50101729);
-        int scale = wheelScale();
-        g.pose().pushPose();
-        g.pose().translate(width / 2, height / 2, 0);
-        g.pose().scale(scale, scale, 1);
-        drawWheel(g, 0, 0);
-        g.pose().popPose();
-    }
-
-    private void drawWheel(GuiGraphics g, int cx, int cy) {
-        int[] counts = {eligible(0), eligible(1), eligible(2), eligible(3)};
-        int count = counts[index < 0 ? 2 : index];
-        for (int y = -78; y <= 78; y++) {
-            int start = -78, last = 0;
-            for (int x = -78; x <= 79; x++) {
-                int r = x*x + y*y;
-                int color = 0;
-                if (r >= 22*22 && r <= 78*78 && Math.abs(Math.abs(x)-Math.abs(y)) > 2) {
-                    int slot = sector(x,y);
-                    boolean hot = slot == index;
-                    if (counts[slot] == 0) color = 0xd41b2028;
-                    else color = r > 75*75 ? (hot ? MINT : 0x994a6578) : (hot ? 0xf3265c57 : 0xe7121b30);
-                }
-                if (color != last) {
-                    if (last != 0) g.fill(cx+start,cy+y,cx+x,cy+y+1,last);
-                    start = x;
-                    last = color;
-                }
+        Document doc = getLinkedDocument();
+        if (doc != null && !doc.isDisposed() && doc.getElementById("dial") instanceof Canvas canvas) {
+            int count = 0, style = index + 1;
+            for (int i = 0; i < ACTIONS.length; i++) {
+                int n = eligible(i);
+                if (i == (index < 0 ? 2 : index)) count = n;
+                if (n > 0) style |= 8 << i;
+            }
+            boolean changed = dial != canvas || style != lastStyle;
+            if (changed) {
+                dial = canvas;
+                lastStyle = style;
+                drawWheel(doc, style);
+            }
+            boolean cooling = index == 1 && guardCoolingDown();
+            if (changed || count != lastCount || cooling != lastCooldown) {
+                lastCount = count;
+                lastCooldown = cooling;
+                updateText(doc, count, cooling);
             }
         }
-        int[] xs = {0, 50, 0, -50}, ys = {-50, 0, 50, 0};
-        for (int i = 0; i < 4; i++) {
-            int ink = counts[i] == 0 ? 0xff8994a1 : i == index ? MINT : 0xffe3eef6;
-            g.drawCenteredString(font, Component.translatable("tt." + ACTIONS[i]), cx+xs[i], cy+ys[i]-4, ink);
-        }
-        g.drawCenteredString(font, index < 0 || count == 0 ? "×" : "0"+(index+1), cx, cy-4, MINT);
-        var group = Component.translatable("tt."+scope).append("  /  "+count);
-        Component hint = Component.translatable(index < 0 || count == 0 ? "tt.cancel" : "tt.confirm");
-        if (index == 1 && guardCoolingDown()) {
+        super.render(g, mouseX, mouseY, partial);
+    }
+
+    private void updateText(Document doc, int count, boolean cooling) {
+        boolean cancel = index < 0 || count == 0;
+        doc.getElementById("center").setTextContent(cancel ? "×" : "0"+(index+1));
+        doc.getElementById("scope").setTextContent(Component.translatable("tt."+scope).getString()+"  /  "+count);
+        String hint = Component.translatable(cancel ? "tt.cancel" : "tt.confirm").getString();
+        if (cooling) {
             boolean chinese = minecraft.getLanguageManager().getSelected().startsWith("zh_");
-            hint = Component.literal(chinese ? "守护切换冷却中" : "Guard is cooling down");
+            hint = chinese ? "守护切换冷却中" : "Guard is cooling down";
         }
-        int half = Math.max(font.width(group),font.width(hint))/2+8;
-        g.fill(cx-half,cy-112,cx+half,cy-85,0xea10192b);
-        g.drawCenteredString(font, group, cx,cy-109,0xffe3eef6);
-        g.drawCenteredString(font, hint, cx,cy-97,0xffffd694);
+        doc.getElementById("hint").setTextContent(hint);
+    }
+
+    private void drawWheel(Document doc, int style) {
+        CanvasRenderingContext2D c = dial.getContext("2d");
+        c.clearRect(0, 0, 400, 400);
+        c.beginPath();
+        c.arc(200, 200, 44, 0, Math.TAU);
+        c.setFillStyle("#081119dc");
+        c.fill();
+        for (int i = 0; i < ACTIONS.length; i++) {
+            boolean enabled = (style & (8 << i)) != 0;
+            boolean hot = i == index && enabled;
+            var label = doc.getElementById(ACTIONS[i]);
+            label.setClassName(!enabled ? "slot disabled" : hot ? "slot hot" : "slot");
+            label.setTextContent(Component.translatable("tt."+ACTIONS[i]).getString());
+            double a = (i-1)*Math.PI/2;
+            c.beginPath();
+            c.arc(200, 200, 176, a-.765, a+.765);
+            c.arc(200, 200, 50, a+.725, a-.725, true);
+            c.closePath();
+            c.setFillStyle(hot ? "#ffc328" : enabled ? "#0a151fee" : "#11181fd9");
+            c.fill();
+            c.beginPath();
+            c.arc(200, 200, 182, a-.765, a+.765);
+            c.setLineWidth(i == index ? 5 : 2);
+            c.setStrokeStyle(i == index ? (enabled ? "#ffcb40" : "#ff8058") : "#a1b7c6");
+            c.stroke();
+            c.save();
+            c.translate(200+119*Math.cos(a), 184+119*Math.sin(a));
+            c.setLineWidth(3);
+            c.setStrokeStyle(hot ? "#11181f" : enabled ? "#70cfff" : "#98a4b0");
+            switch (i) {
+                case 0 -> { line(c,-14,0,0,-12,14,0); line(c,-14,11,0,-1,14,11); }
+                case 1 -> line(c,0,-14,14,-9,11,6,0,15,-11,6,-14,-9,0,-14);
+                case 2 -> { line(c,-17,-9,-8,0,-17,9); line(c,17,-9,8,0,17,9); line(c,0,-12,0,12); }
+                case 3 -> { line(c,-6,-12,-6,12); line(c,6,-12,6,12); }
+            }
+            c.restore();
+        }
+    }
+
+    private static void line(CanvasRenderingContext2D c, int... points) {
+        c.beginPath();
+        c.moveTo(points[0], points[1]);
+        for (int i = 2; i < points.length; i+=2) c.lineTo(points[i], points[i+1]);
+        c.stroke();
     }
 }

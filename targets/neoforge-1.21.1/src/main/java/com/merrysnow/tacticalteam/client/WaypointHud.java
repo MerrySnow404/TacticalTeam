@@ -1,68 +1,100 @@
 package com.merrysnow.tacticalteam.client;
 
-import com.merrysnow.tacticalteam.net.TeamWire;
+import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.init.Element;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import org.joml.Vector3f;
 
-@EventBusSubscriber(modid = "tacticalteam", value = Dist.CLIENT)
-public final class WaypointHud {
-    private WaypointHud() {}
+final class WaypointHud {
+    private final Document document;
+    private final List<Element> markers = new ArrayList<>();
+    private final HashSet<Integer> occupied = new HashSet<>();
+    private final HashSet<String> urgent = new HashSet<>();
+    private int visible;
+    private long lastRemaining;
 
-    @SubscribeEvent
-    public static void render(RenderGuiEvent.Post event) {
-        var mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.screen != null || mc.options.hideGui
-                || HudOptions.MODE.value().equals("hidden")) return;
-        var state = TeamWire.state();
-        var gui = event.getGuiGraphics();
-        long remaining = state.getLong("surveyUntil") - mc.level.getGameTime();
-        if (remaining > 0) {
-            boolean cn = mc.getLanguageManager().getSelected().startsWith("zh_");
-            String label = (cn ? "伴飞观察  " : "SURVEY  ") + (remaining+19)/20 + " s  /  +"
-                    + Math.round(state.getDouble("surveyHeight")) + " m";
-            int center = gui.guiWidth()/2;
-            int half = mc.font.width(label)/2+6;
-            gui.fill(center-half, 6, center+half, 23, 0xe0111d33);
-            gui.fill(center-half, 22, center-half+(int)(2*half*Math.min(remaining,400)/400), 23, 0xff85ffcf);
-            gui.drawCenteredString(mc.font, label, center, 10, 0xff85ffcf);
+    WaypointHud(Document document) {
+        this.document = document;
+    }
+
+    void update(Minecraft mc, CompoundTag state) {
+        if (mc.level == null || mc.screen != null || mc.options.hideGui) return;
+        long remaining = Math.max(0, state.getLong("surveyUntil") - mc.level.getGameTime());
+        if (remaining != lastRemaining) {
+            Element survey = document.getElementById("survey");
+            if (remaining == 0 || lastRemaining == 0) survey.setInlineStyleProperty("display", remaining > 0 ? "block" : "none");
+            if (remaining > 0) {
+                boolean cn = mc.getLanguageManager().getSelected().startsWith("zh_");
+                String label = (cn ? "伴飞观察  " : "SURVEY  ") + (remaining+19)/20 + " s  /  +"
+                        + Math.round(state.getDouble("surveyHeight")) + " m";
+                document.getElementById("readout").setTextContent(label);
+                document.getElementById("timer").setInlineStyleProperty("width", Math.min(remaining,400)/4.0 + "%");
+            }
+            lastRemaining = remaining;
         }
-        if (HudOptions.MARKERS.value().equals("off")) return;
+        boolean enabled = HudOptions.MARKERS.value().equals("on");
+        if (enabled) {
+            int capacity = state.getList("players", Tag.TAG_COMPOUND).size() + state.getList("maids", Tag.TAG_COMPOUND).size()
+                    + state.getList("marks", Tag.TAG_COMPOUND).size();
+            if (capacity > markers.size()) {
+                // Apricity 1.3.2 initializes parsed children for layout, unlike detached createElement nodes.
+                Element layer = document.getElementById("points");
+                layer.setInnerHTML("<div class='marker' style='display:none'>-</div>".repeat(capacity));
+                markers.clear();
+                markers.addAll(layer.querySelectorAll(".marker"));
+                visible = 0;
+            }
+        }
+        int count = enabled ? Math.min(markers.size(), project(mc, state)) : 0;
+        for (int i = count; i < visible; i++) markers.get(i).setInlineStyleProperty("display", "none");
+        visible = count;
+    }
+
+    private int project(Minecraft mc, CompoundTag state) {
         var camera = mc.gameRenderer.getMainCamera();
         var eye = camera.getPosition();
-        int cx = gui.guiWidth()/2, cy = gui.guiHeight()/2;
-        double focal = cy / Math.tan(Math.toRadians(mc.options.fov().get()) / 2);
-        var occupied = new HashSet<Integer>();
-        var urgent = new HashSet<String>();
+        // Project in the overlay's fixed design space, not Minecraft GUI pixels.
+        int cx = 480, cy = 270;
+        double aspect = (double) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
+        double focal = Math.max(cy, cx / aspect) / Math.tan(Math.toRadians(mc.options.fov().get()) / 2);
+        occupied.clear();
+        urgent.clear();
+        int count = 0;
         for (Tag entry : state.getList("down", Tag.TAG_COMPOUND)) urgent.add(((CompoundTag)entry).getString("id"));
-        for (String group : new String[]{"players", "maids", "marks"}) {
+        for (String group : List.of("players", "maids", "marks")) {
             for (Tag entry : state.getList(group, Tag.TAG_COMPOUND)) {
                 var point = (CompoundTag)entry;
                 String id = point.getString("id");
                 if (!point.getBoolean("same") || id.equals(state.getString("self")) || "suspended".equals(point.getString("state"))) continue;
-                boolean down = urgent.contains(id), mark = group.equals("marks");
+                boolean mark = group.equals("marks"), down = urgent.contains(id) || "down".equals(point.getString("kind"));
                 var delta = new Vector3f((float)(point.getDouble("x")-eye.x), (float)(point.getDouble("y")-eye.y+(mark ? 0.4 : 2.1)), (float)(point.getDouble("z")-eye.z));
                 int distance = Math.round(delta.length());
                 camera.rotation().transformInverse(delta);
                 double x = delta.x, y = -delta.y;
                 if (delta.z >= 0 && Math.abs(x)+Math.abs(y)<0.01) y = 1;
-                double edge = Math.min((cx-28)/Math.max(.001,Math.abs(x)), (cy-29)/Math.max(.001,Math.abs(y)));
+                double edge = Math.min((cx-42)/Math.max(.001,Math.abs(x)), (cy-56)/Math.max(.001,Math.abs(y)));
                 double scale = delta.z >= 0 ? edge : Math.min(edge, focal/-delta.z);
                 int px = cx+(int)(x*scale), py = cy+(int)(y*scale);
-                if (!down && !occupied.add((py/13)*10000+px/36)) continue;
+                if (!occupied.add((py/24)*10000+px/76) && !down) continue;
                 String glyph = down ? "+" : mark ? "◆" : "◇";
                 if (scale == edge) glyph = Math.abs(x)>Math.abs(y) ? (x>0 ? ">" : "<") : (y>0 ? "v" : "^");
-                String caption = glyph+" "+distance+"m";
-                int half = mc.font.width(caption)/2;
-                gui.fill(px-half-3,py-6,px+half+4,py+6,0xb00b162a);
-                gui.drawCenteredString(mc.font,caption,px,py-4,down ? 0xffff9773 : mark ? 0xffffd694 : 0xff85ffcf);
+                show(count++, px, py, down ? "marker down" : mark ? "marker mark" : "marker", glyph+" "+distance+"m");
             }
         }
+        return count;
+    }
+
+    private void show(int index, int x, int y, String style, String caption) {
+        if (index >= markers.size()) return;
+        Element marker = markers.get(index);
+        if (!style.equals(marker.getAttribute("class"))) marker.setClassName(style);
+        if (!caption.equals(marker.getTextContent())) marker.setTextContent(caption);
+        String position = "left:"+(x-37)+"px;top:"+(y-10)+"px";
+        if (index >= visible || !position.equals(marker.getAttribute("style"))) marker.setAttribute("style", position);
     }
 }

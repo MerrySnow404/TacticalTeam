@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="aui-viewport" content="mode=fixed,width=960,height=540,scale=fit,user-scalable=false">
+<style>
+* { font-family:"Microsoft YaHei", sans-serif }
+body { margin:0; background:#03091259; color:#fff; font-size:18px; font-weight:bold }
+canvas { position:absolute; left:280px; top:70px; width:400px; height:400px }
+.slot,#center,#scope,#hint { position:absolute; z-index:4; width:118px; text-align:center; line-height:24px }
+#go { left:421px; top:157px } #guard { left:540px; top:278px }
+#regroup { left:421px; top:390px } #hold { left:302px; top:278px }
+#center { left:421px; top:258px; color:#ffca38; font-size:24px }
+#scope,#hint { left:329px; width:302px; background:#081016e6; padding:5px 0 }
+#scope { top:26px; border-top:3px solid #69cbff }
+#hint { top:458px; font-size:16px; color:#ffcf54 }
+.hot { color:#10151a } .disabled { color:#9aa7b0 }
+</style></head><body>
+<canvas id="dial" width="400" height="400"></canvas>
+<div id="go"></div><div id="guard"></div><div id="regroup"></div><div id="hold"></div>
+<div id="center"></div><div id="scope"></div><div id="hint"></div>
+</body></html>

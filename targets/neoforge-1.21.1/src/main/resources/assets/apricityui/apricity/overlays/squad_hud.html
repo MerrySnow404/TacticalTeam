@@ -2,16 +2,31 @@
 <html><head><meta charset="utf-8">
 <meta name="aui-viewport" content="mode=fixed,width=960,height=540,scale=fit,user-scalable=false">
 <style>
-body { margin:0; background:transparent; color:#eef6ff; pointer-events:none }
-#hud { position:absolute; top:14px; width:16em; padding:0.55em 0.75em; background:#0b162ad9; border-left:3px solid #85ffcf; border-radius:4px; font-size:14px }
-.left { left:14px } .right { right:14px }
+* { pointer-events:none; box-sizing:border-box; font-family:"Microsoft YaHei", sans-serif }
+body { margin:0; background:transparent; color:#f5f9fc }
+#hud { position:absolute; top:18px; width:18em; font-size:14px }
+.left { left:18px } .right { right:18px }
 #hud.small { font-size:12px } #hud.large { font-size:17px }
-.head,.member { display:flex; align-items:center; justify-content:space-between; gap:0.5em }
-.head { color:#85ffcf; font-weight:bold }
-.member { margin-top:0.35em; padding-top:0.3em; border-top:1px solid #36516b }
+.members,.alerts { background:#081118af; border-left:2px solid #86d6ff; margin-bottom:4px; padding:0.18em 0 }
+.compact .members { width:15em }
+.right.compact .members { margin-left:3em }
+.member { display:flex; align-items:center; gap:0.45em; padding:0.16em 0.55em }
 .name { flex:1; min-width:0 }
-.name,.urgent { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.state { color:#c8d8e8 } .urgent { color:#ffd694 }
+.name,.state { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.state { color:#9ddfff; text-align:right }
+.alerts { border-color:#ff774a; background:#25120ec9 }
+.alerts .state { color:#ffa283 }
+#notice { padding:0.35em 0.6em; background:#091117db; border-left:2px solid #ffc328; color:#ffdb7c }
+#subtitles { position:absolute; left:160px; bottom:122px; width:640px; display:flex; justify-content:center }
+#caption { max-width:640px; padding:5px 12px; font-size:16px; text-align:center; background:#050b10cc }
+#survey { position:absolute; top:17px; left:362px; width:236px; height:32px; background:#0b141be6; text-align:center; font-size:15px; line-height:29px }
+#timer { position:absolute; bottom:0; left:0; height:3px; background:#ffbf22 }
+#points { position:absolute; left:0; top:0; width:960px; height:540px }
+#readout { display:block; width:236px; padding-top:7px; text-align:center; line-height:16px }
+.marker { position:absolute; width:74px; height:20px; padding-top:3px; text-align:center; font-size:14px; font-weight:bold; background:#05090db0; color:#6ed3ff }
+.mark { color:#ffcf48 } .down { background:#7a281ed9; color:#fff3e5 }
 </style></head><body>
-<section id="hud" class="left"><div class="head"><span id="team"></span><span id="count"></span></div><div id="notice" class="urgent"></div><div id="rows"></div></section>
+<div id="points"></div><div id="survey" style="display:none"><span id="readout"></span><div id="timer"></div></div>
+<section id="hud" class="left"><div id="rows"></div><div id="notice" style="display:none"></div></section>
+<div id="subtitles"><div id="caption" style="display:none"></div></div>
 </body></html>

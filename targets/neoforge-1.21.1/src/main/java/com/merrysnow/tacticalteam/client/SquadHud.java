@@ -1,10 +1,12 @@
 package com.merrysnow.tacticalteam.client;
 
 import com.merrysnow.tacticalteam.net.TeamWire;
+import com.merrysnow.tacticalteam.server.BoatAccess;
 import com.mojang.logging.LogUtils;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.nbt.CompoundTag;
@@ -14,22 +16,32 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
 @EventBusSubscriber(modid = "tacticalteam", value = Dist.CLIENT)
 public final class SquadHud {
     private static Document document;
+    private static WaypointHud waypoints;
     private static String previous = "";
     private static long lastFeedbackSeq = -1L;
     private static long feedbackUntil;
-    private static String feedbackText = "";
     private static int retry;
 
     private SquadHud() {}
 
     @SubscribeEvent
+    public static void beforeHud(RenderGuiEvent.Pre event) {
+        if (waypoints != null && !document.isDisposed()) waypoints.update(Minecraft.getInstance(), TeamWire.state());
+    }
+
+    @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         CompoundTag state = TeamWire.state();
+        if (state.getLong("seq") > lastFeedbackSeq) {
+            lastFeedbackSeq = state.getLong("seq");
+            feedbackUntil = state.getLong("now") + 100L;
+        }
         if (mc.player == null || mc.screen != null || mc.options.hideGui || state.getString("team").isEmpty()
                 || HudOptions.MODE.value().equals("hidden")) {
             remove();
@@ -39,6 +51,7 @@ public final class SquadHud {
         if (document == null || document.isDisposed()) {
             try {
                 document = ApricityUI.createDocument("overlays/squad_hud.html");
+                if (document != null) waypoints = new WaypointHud(document);
             } catch (RuntimeException e) {
                 LogUtils.getLogger().warn("Squad HUD resource unavailable", e);
                 retry = 600;
@@ -49,78 +62,79 @@ public final class SquadHud {
         if (document == null || document.isDisposed()) return;
         Element hud = document.getElementById("hud");
         if (hud == null) return;
-        hud.setAttribute("class", HudOptions.SIDE.value()+" "+HudOptions.SIZE.value());
-        var players = state.getList("players", Tag.TAG_COMPOUND);
-        var maids = state.getList("maids", Tag.TAG_COMPOUND);
+        String style = HudOptions.SIDE.value()+" "+HudOptions.SIZE.value()+" "+HudOptions.MODE.value();
+        if (!style.equals(hud.getAttribute("class"))) hud.setClassName(style);
         boolean cn = mc.getLanguageManager().getSelected().startsWith("zh_");
-        long feedbackSeq = state.getLong("seq");
-        if (feedbackSeq > lastFeedbackSeq) {
-            lastFeedbackSeq = feedbackSeq;
-            String result = state.getString("result");
-            feedbackText = result.isEmpty() || result.equals("ok") ? "" : CommandFeedback.rejection(state.getString("action"), result);
-            feedbackUntil = mc.player.tickCount + 100L;
-        }
-        Element notice = document.getElementById("notice");
-        if (notice != null) {
-            String message = mc.player.tickCount < feedbackUntil ? feedbackText : "";
-            if (message.isEmpty()) message = recentEvent(state, cn);
-            var vehicle = mc.player.getVehicle();
-            if (message.isEmpty() && com.merrysnow.tacticalteam.server.BoatAccess.supports(vehicle)) {
-                int waiting = 0;
-                for (Tag entry : maids) {
-                    CompoundTag maid = (CompoundTag) entry;
-                    if (maid.getBoolean("same") && state.getString("self").equals(maid.getString("owner"))
-                            && "wait_seat".equals(maid.getString("status"))) waiting++;
-                }
-                if (waiting > 0) {
-                    boolean boat = com.merrysnow.tacticalteam.server.BoatAccess.isBoat(vehicle);
-                    message = cn ? (boat ? "船只已满 · " : "乘客座已满 · ") + waiting + " 名女仆等候"
-                            : (boat ? "Boat full · " : "Passenger seats full · ") + waiting + " waiting";
-                }
-            }
-            notice.setTextContent(message);
-        }
-        var down = state.getList("down", Tag.TAG_COMPOUND);
-        var messages = state.getList("comm", Tag.TAG_COMPOUND);
+        boolean compact = HudOptions.MODE.value().equals("compact");
+        HudRoster roster = HudRoster.from(state, mc.player.position(), compact, cn);
         StringBuilder rows = new StringBuilder();
-        int others = 0, shown = 0;
-        for (int pass = 0; pass < 2; pass++) {
-            for (var list : java.util.List.of(players, maids)) for (Tag entry : list) {
-                CompoundTag member = (CompoundTag) entry;
-                String id = member.getString("id");
-                CompoundTag casualty = null;
-                for (Tag d : down) if (id.equals(((CompoundTag)d).getString("id"))) casualty = (CompoundTag)d;
-                if ((pass == 0) != (casualty != null)) continue;
-                if (casualty == null && (id.equals(state.getString("self")) || HudOptions.MODE.value().equals("compact"))) continue;
-                if (shown++ >= 6) { others++; continue; }
-                String status = member.getBoolean("online") ? member.getString("status") : "offline";
-                if (status.isEmpty()) status = "online";
-                String text = switch (status) {
-                    case "cancelled" -> cn ? "已取消移动" : "Movement cancelled";
-                    case "on_vehicle" -> cn ? "已乘坐" : "Aboard";
-                    case "to_vehicle" -> cn ? "前往载具" : "Boarding";
-                    case "wait_landing" -> cn ? "等待着陆" : "Awaiting landing";
-                    case "no_passenger_seat" -> cn ? "无乘客座" : "No passenger seat";
-                    case "disembark" -> cn ? "已离开载具" : "Disembarked";
-                    default -> I18n.exists("tt.status."+status) ? I18n.get("tt.status."+status) : status;
-                };
-                if (!member.getString("duty").isEmpty()) text = I18n.get("tt.crew." + member.getString("duty"));
-                if (casualty != null) text = "+ "+casualty.getInt("progress")*100/60+"% · "+Math.max(0,(casualty.getLong("until")-state.getLong("now")+19)/20)+"s";
-                rows.append("<div class='member'><span class='name'>").append(escape(member.getString("name")))
-                    .append("</span><span class='").append(casualty == null ? "state" : "urgent").append("'>").append(escape(text)).append("</span></div>");
-            }
-        }
-        if (others > 0) rows.append("<div>+ ").append(others).append("</div>");
-        if (!messages.isEmpty() && HudOptions.SUBTITLES.value().equals("on")) {
-            String line = caption(messages.getCompound(0));
-            if (!line.isEmpty()) rows.append("<div class='urgent'>").append(escape(line)).append("</div>");
-        }
-        document.getElementById("team").setTextContent((cn ? "归队" : "TEAM")+" / LV."+Integer.bitCount(state.getInt("badges")));
-        document.getElementById("count").setTextContent(players.size()+(cn ? " 人 · " : "P / ")+maids.size()+(cn ? " 女仆" : "M"));
+        appendGroup(rows, roster.alerts(), "alerts", cn);
+        appendGroup(rows, roster.members(), "members", cn);
         if (!previous.contentEquals(rows)) {
             previous = rows.toString();
             document.getElementById("rows").setInnerHTML(previous);
         }
+        updateText("notice", notice(mc, state, cn));
+        var messages = state.getList("comm", Tag.TAG_COMPOUND);
+        String line = HudOptions.SUBTITLES.value().equals("on") && !messages.isEmpty() ? caption(messages.getCompound(0)) : "";
+        updateText("caption", line);
+    }
+
+    private static void updateText(String id, String text) {
+        Element element = document.getElementById(id);
+        if (text.equals(element.getTextContent())) return;
+        element.setTextContent(text);
+        element.setInlineStyleProperty("display", text.isEmpty() ? "none" : "block");
+    }
+
+    private static void appendGroup(StringBuilder html, List<HudRoster.Row> rows, String style, boolean cn) {
+        if (rows.isEmpty()) return;
+        html.append("<div class='").append(style).append("'>");
+        int shown = Math.min(rows.size(), 6);
+        for (HudRoster.Row row : rows.subList(0, shown)) {
+            String detail = row.detail().isEmpty() ? status(row.member(), cn) : row.detail();
+            html.append("<div class='member'><span class='name'>").append(escape(row.member().getString("name")))
+                    .append("</span><span class='state'>").append(escape(detail)).append("</span></div>");
+        }
+        if (rows.size() > shown) html.append("<div class='member'>+ ").append(rows.size() - shown).append("</div>");
+        html.append("</div>");
+    }
+
+    private static String status(CompoundTag member, boolean cn) {
+        if (!member.getBoolean("online")) return I18n.get("tt.status.offline");
+        if (!member.getString("duty").isEmpty()) return I18n.get("tt.crew." + member.getString("duty"));
+        String status = member.getString("status");
+        return switch (status) {
+            case "" -> I18n.get("tt.status.online");
+            case "cancelled" -> cn ? "已取消移动" : "Movement cancelled";
+            case "on_vehicle" -> cn ? "已乘坐" : "Aboard";
+            case "to_vehicle" -> cn ? "前往载具" : "Boarding";
+            case "wait_landing" -> cn ? "等待着陆" : "Awaiting landing";
+            case "no_passenger_seat" -> cn ? "无乘客座" : "No passenger seat";
+            case "disembark" -> cn ? "已离开载具" : "Disembarked";
+            default -> I18n.exists("tt.status."+status) ? I18n.get("tt.status."+status) : status;
+        };
+    }
+
+    private static String notice(Minecraft mc, CompoundTag state, boolean cn) {
+        String result = state.getString("result");
+        if (state.getLong("now") < feedbackUntil && !result.isEmpty() && !result.equals("ok")) {
+            return CommandFeedback.rejection(state.getString("action"), result);
+        }
+        String event = recentEvent(state, cn);
+        if (!event.isEmpty()) return event;
+        var vehicle = mc.player.getVehicle();
+        if (!BoatAccess.supports(vehicle)) return "";
+        int waiting = 0;
+        for (Tag entry : state.getList("maids", Tag.TAG_COMPOUND)) {
+            CompoundTag maid = (CompoundTag) entry;
+            if (maid.getBoolean("same") && state.getString("self").equals(maid.getString("owner"))
+                    && "wait_seat".equals(maid.getString("status"))) waiting++;
+        }
+        if (waiting == 0) return "";
+        boolean boat = BoatAccess.isBoat(vehicle);
+        return cn ? (boat ? "船只已满 · " : "乘客座已满 · ") + waiting + " 名女仆等候"
+                : (boat ? "Boat full · " : "Passenger seats full · ") + waiting + " waiting";
     }
 
     private static String recentEvent(CompoundTag state, boolean cn) {
@@ -151,6 +165,7 @@ public final class SquadHud {
 
     private static void remove() {
         if (document != null && !document.isDisposed()) document.remove();
+        waypoints = null;
         document = null;
     }
 
@@ -160,7 +175,6 @@ public final class SquadHud {
         retry = 0;
         lastFeedbackSeq = -1L;
         feedbackUntil = 0L;
-        feedbackText = "";
         ClientState.clear();
     }
 }

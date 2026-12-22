@@ -8,7 +8,7 @@ import java.util.Properties;
 import net.neoforged.fml.loading.FMLPaths;
 
 enum HudOptions {
-    MODE("full", "compact", "hidden"), SIZE("normal", "small", "large"),
+    MODE("compact", "hidden", "full"), SIZE("normal", "small", "large"),
     SIDE("left", "right"), MARKERS("on", "off"), SUBTITLES("on", "off"), TONE("calm", "bright", "gentle");
 
     private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("tacticalteam-hud.properties");

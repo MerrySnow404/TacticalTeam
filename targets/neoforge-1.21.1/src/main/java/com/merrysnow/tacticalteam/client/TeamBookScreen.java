@@ -119,7 +119,10 @@ public final class TeamBookScreen extends ApricityScreen {
             default -> false;
         };
         boolean armed = pending.equals(token);
-        return button(armed ? t("确定？", "Confirm?") : label, warning ? "danger" : "", () -> {
+        boolean primary = "create".equals(action) || "accept".equals(action) || "pulse".equals(action)
+                || ("formation".equals(action) && value.equals(state.getString("formation")));
+        String style = armed ? "armed" : warning ? "danger" : primary ? "active" : "";
+        return button(armed ? t("确定？", "Confirm?") : label, style, () -> {
             if (warning && !armed) pending = token;
             else {
                 pending = "";
@@ -147,7 +150,11 @@ public final class TeamBookScreen extends ApricityScreen {
         d.getElementById("players").setTextContent(inTeam ? rows("players").size()+t(" 人", " P") : "");
         d.getElementById("maids").setTextContent(inTeam ? rows("maids").size()+t(" 女仆", " M") : "");
         d.getElementById("badges").setTextContent(inTeam ? "LV. "+Integer.bitCount(state.getInt("badges")) : "");
-        d.getElementById("formation").setTextContent(inTeam ? formation(state.getString("formation")) : "");
+        d.getElementById("formation").setTextContent(inTeam ? t("阵型  /  ", "FORMATION  /  ")+formation(state.getString("formation")) : "");
+        d.getElementById("back").setTextContent(t("返回", "Back"));
+        var player = minecraft.player;
+        d.getElementById("coords").setTextContent(player == null ? "" :
+                "X " + player.getBlockX() + "   Y " + player.getBlockY() + "   Z " + player.getBlockZ());
         String invite = state.getString("invite");
         long remaining = state.getLong("until") - state.getLong("now");
         boolean invited = !invite.isEmpty() && remaining > 0;
@@ -413,7 +420,7 @@ public final class TeamBookScreen extends ApricityScreen {
         out.append("</div>").append(label(t("队伍阵型", "Formation"))).append("<div class='tools'>");
         if (leader()) for (String key : List.of("fan","row","column")) out.append(send(formation(key),"formation","",key));
         else out.append(t("仅队长可更改阵型", "Only the leader can change formation"));
-        out.append("</div>").append(label(t("小队面板", "Squad HUD"))).append("<div class='tools'>");
+        out.append("</div>").append(label(t("小队面板", "Squad HUD"))).append("<div class='tools options'>");
         for (HudOptions option : HudOptions.values()) {
             String key = option.value();
             String name = switch (option) {
