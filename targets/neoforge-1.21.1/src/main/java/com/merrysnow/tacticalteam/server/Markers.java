@@ -566,14 +566,16 @@ public final class Markers {
 
     private static PickResult pick(ServerPlayer player, Roster.Team team) {
         ServerLevel level = player.serverLevel();
-        Vec3 eye = Survey.eye(player);
-        Vec3 playerEye = player.getEyePosition();
+        ReconDrone drone = ReconDrone.camera(player);
+        Vec3 eye = drone == null ? Survey.eye(player) : drone.getEyePosition();
+        Vec3 playerEye = drone == null ? player.getEyePosition() : eye;
         Vec3 view = player.getViewVector(1.0F);
         if (view.lengthSqr() < 1.0E-6D) {
             return miss();
         }
         Vec3 direction = view.normalize();
-        double surveyRange = Survey.range(player);
+        if (drone != null && drone.alert() < 0) return miss();
+        double surveyRange = drone == null ? Survey.range(player) : drone.kit().scanRange();
         double range = surveyRange > 0.0D ? surveyRange : (usingSpyglass(player) ? SPYGLASS_RANGE : NORMAL_RANGE);
         double limit = loadedLimit(level, eye, direction, range);
         if (limit <= 0.0D) {
@@ -584,7 +586,7 @@ public final class Markers {
         double best = Double.MAX_VALUE;
         AABB area = new AABB(eye, end).inflate(1.0D);
         for (Entity entity : level.getEntities(player, area, candidate -> candidate.isAlive() && !candidate.isRemoved()
-                && !candidate.isSpectator() && candidate != player && candidate.isPickable()
+                && !candidate.isSpectator() && candidate != player && candidate != drone && candidate.isPickable()
                 && level.hasChunkAt(candidate.blockPosition()))) {
             Optional<Vec3> hit = entity.getBoundingBox().inflate(0.3D).clip(eye, end);
             if (hit.isEmpty()) {
@@ -602,7 +604,7 @@ public final class Markers {
         }
         if (found != null) {
             Vec3 pos = found.getBoundingBox().getCenter();
-            String failure = pickFailure(level, pos, playerEye);
+            String failure = pickFailure(level, pos, playerEye, drone);
             if (failure != null) {
                 return new PickResult(null, failure);
             }
@@ -620,7 +622,7 @@ public final class Markers {
         if (!MarkerStore.validPoint(level, pos)) {
             pos = Vec3.atCenterOf(blockPos);
         }
-        String failure = pickFailure(level, pos, playerEye);
+        String failure = pickFailure(level, pos, playerEye, drone);
         if (failure != null) {
             return new PickResult(null, failure);
         }
@@ -665,15 +667,16 @@ public final class Markers {
         return new PickResult(null, MarkersPickRules.pickFailure(false, false, false, 0.0D));
     }
 
-    private static String pickFailure(ServerLevel level, Vec3 pos, Vec3 playerEye) {
+    private static String pickFailure(ServerLevel level, Vec3 pos, Vec3 playerEye, ReconDrone drone) {
         boolean loaded = pos != null && validPosition(pos) && level.hasChunkAt(BlockPos.containing(pos));
         boolean valid = loaded && MarkerStore.validPoint(level, pos);
         double distanceSqr = pos == null || playerEye == null ? Double.POSITIVE_INFINITY
                 : pos.distanceToSqr(playerEye);
+        if (drone != null && valid) return distanceSqr <= drone.kit().scanRange() * drone.kit().scanRange() ? null : "no_target";
         return MarkersPickRules.pickFailure(true, loaded, valid, distanceSqr);
     }
 
-    private static boolean visible(ServerLevel level, Vec3 eye, Vec3 target) {
+    static boolean visible(ServerLevel level, Vec3 eye, Vec3 target) {
         Vec3 delta = target.subtract(eye);
         double distance = delta.length();
         if (distance < 1.0E-4D) {

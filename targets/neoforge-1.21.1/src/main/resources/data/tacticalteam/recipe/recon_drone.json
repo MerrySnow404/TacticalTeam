@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["ICI", "RSR", "I I"],
+  "key": {
+    "I": {"item": "minecraft:iron_ingot"},
+    "C": {"item": "minecraft:copper_ingot"},
+    "R": {"item": "minecraft:redstone"},
+    "S": {"item": "minecraft:spyglass"}
+  },
+  "result": {"id": "tacticalteam:recon_drone", "count": 1}
+}

@@ -24,8 +24,8 @@ import org.lwjgl.glfw.GLFW;
 public final class CommandWheel extends ApricityScreen {
     private static final String CATEGORY = "key.categories.tacticalteam";
     private static final KeyMapping WHEEL = new KeyMapping("key.tacticalteam.wheel", GLFW.GLFW_KEY_G, CATEGORY);
-    private static final KeyMapping MARK = new KeyMapping("key.tacticalteam.mark", GLFW.GLFW_KEY_V, CATEGORY);
-    private static final KeyMapping READY = new KeyMapping("key.tacticalteam.ready", GLFW.GLFW_KEY_B, CATEGORY);
+    static final KeyMapping MARK = new KeyMapping("key.tacticalteam.mark", GLFW.GLFW_KEY_V, CATEGORY);
+    static final KeyMapping READY = new KeyMapping("key.tacticalteam.ready", GLFW.GLFW_KEY_B, CATEGORY);
     static final KeyMapping BOOK = new KeyMapping("key.tacticalteam.book", GLFW.GLFW_KEY_H, CATEGORY);
     private static final String[] ACTIONS = {"go", "guard", "regroup", "hold"};
     static String scope = "all";

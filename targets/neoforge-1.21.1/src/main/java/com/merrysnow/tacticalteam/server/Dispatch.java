@@ -95,12 +95,12 @@ public final class Dispatch {
         } else if (action != null && SIGNAL_ACTIONS.contains(action)) {
             result = Signals.apply(player, action, target, value);
         } else if ("survey".equals(action) || "survey_stop".equals(action)) {
-            result = Survey.apply(player, action);
+            result = "survey".equals(action) && ReconDrone.camera(player) != null ? "already_active" : Survey.apply(player, action);
         } else if (action != null && MOVEMENT_ACTIONS.contains(action)) {
             long now = server.overworld().getGameTime();
             if (window.coolingDown(action, now)) {
                 result = "guard_cooldown";
-            } else if ("go".equals(action) && surveyActive(player, server)) {
+            } else if ("go".equals(action) && (ReconDrone.camera(player) != null || surveyActive(player, server))) {
                 result = "survey_active";
             } else {
                 result = Orders.apply(player, action, target, value);

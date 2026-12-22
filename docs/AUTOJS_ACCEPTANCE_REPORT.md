@@ -1,5 +1,32 @@
 # Tactical Team AutoJS 实机验收记录
 
+## 2026-12-22 · drone-apricity（机载 HUD 与整备界面）
+
+NeoForge 21.1.234 / JDK 21，`clean build verifyHotDebug` 成功，103 项测试通过。AutoJS 1.0.2，28641 独立 Rhino，单客户端集成服新世界 `acceptance-flight-aui-01`，未装载具。进世界前后启用后台模式并核验鼠标与 GLFW NORMAL，原始 854×480 截图在 `acceptance-runs/drone-apricity/`。有效 eval 的 `isError=false, ok=true`，无异常诊断。
+
+- client 中文资源加载后触发 U，按 960×540 fit 映射 `mc.screen.mouseClicked` 到升级与选装行。`getLinkedDocument().getElementById("bench").getContext("2d").getFont()` 返回 `bold 15px Microsoft YaHei`，`java.awt.Font` 实际族名为微软雅黑。server `DroneKit.read(p.getMainHandItem())` 返回 bits=3188310。U 与点击底部返回均关闭菜单。
+- Z 放飞，模拟跳跃上升，实体 776 在 (-3.5,72.66,-1.25) 回读 3 个目标。X/B/X 使 `TeamWire.state()` 的同步槽位进入 ready，发令后为 fired。N 切换夜视与白热，滚轮切换 2 倍。F1 隐藏后再恢复，client `mc.reloadResourcePacks()` 后再次截图确认 HUD 与目标仍在，红石块上放避雷针后 `alert()` 为 -10 并出现干扰提示。Z 回收，机载 HUD 消失、原版栏和归队提示恢复，玩家仍在 (-3.5,64,-2.5)。未覆盖其他分辨率、无微软雅黑系统和多人环境。
+
+## 2026-12-22 · drone-02（战役式侦察与载荷）
+
+NeoForge 21.1.234 / JDK 21，`clean build verifyHotDebug` 成功，103 项测试、零失败/错误/跳过。AutoJS 1.0.2，独立 Rhino，28641 单客户端与集成服，不装载具模组。`acceptance-drone-02` 初拍，调整白热阈值、雷达与仪表后在新普通世界 `acceptance-drone-03` 复测。下列为 `eval_js` 的有效脚本操作与回读摘要，均 `isError=false, ok=true`，仅后台模式有预期诊断。截图目录 `acceptance-runs/drone-02/`，`Screenshot.takeScreenshot(mc.getMainRenderTarget())`，854×480，未更改窗口和分辨率。
+
+- client 使用 `AutoJS.background(true)`，进世界前后检查鼠标未捕获、GLFW NORMAL；中文资源加载后按 U，`mc.screen.mouseClicked` 选择机体升级及 EMP，server `DroneKit.read(p.getMainHandItem())` 返回 bits=3188310。图 01。刷新的过渡帧未采用。
+- server 在测试世界摆设营地、掠夺者；client 右键放飞、跳跃上升，实体 798 在 (-3.5,72.66,-1.25) 识别 3 个目标，N 切换夜视及白热，向 `DroneView.scroll` 传入 `MouseScrollingEvent` 验证 2 倍变焦。图 02–05。初拍热源只在部分受光面高亮，已修正后重拍。
+- server 设 (0,66,4) 红石块和上方避雷针，client `d.alert()`=-5，图 06；攻击键释放 EMP 后 `d==null` 且物品进入冷却。为在 30 秒内验证停机，server 清掉该次物品冷却，干扰装置保留，Z 重新起飞实体 800，alert=0，再按 Z 成功回收。
+- 首轮测试的出生点偏移，后续本地识别仍在但旧队伍标记过期时 X 未分配，未算通过。待标记清空后固定玩家 (-3.5,64,-2.5)，Z 放飞实体 802，回读三条新标记；client 准星瞄准对应 UUID 的掠夺者，按 X / B / X，`TeamWire.state()` 的 signals.status 从 wait 到 ready，signalPhase=fired，result=ok。图 07。X 依赖有效共享标记，不是每个本地指示都可分配。
+- 各载荷间重置测试物品冷却。声响触发后机体保留，waitTicks=94（未测实际寻路）。闪光令测试僵尸减速、虚弱各剩 89 tick；爆破后生命 20 → 8.602。首次医疗未救起目标；重新清空镜头至目标间方块并等待后，绑定女仆 841，在倒地状态使用医疗，server `Downed.isDown` true → false、生命 1 → 6，机体消耗。最后在近处放置掠夺者，实体 848 暴露值 48，图 08，Z 召回恢复本体。
+- 未验证专服、多客户端、所有技能组合、第三方渲染器或完整放电周期。上述均为开发实例测试，不代表发行包的完整验收。
+
+## 2026-12-22 · drone-01（独立侦察无人机）
+
+NeoForge 21.1.234 / JDK 21，未装载具模组。`clean build verifyHotDebug` 成功，101 个测试通过。AutoJS 1.0.2 独立 Rhino，28641，Dev 单客户端集成服，新平坦世界 `acceptance-drone-01`。进世界前后核对后台模式、鼠标释放及 GLFW NORMAL。以下为 `eval_js` 操作与回读摘要：
+
+- server 主手放入 `TacticalTeamNeoForge121.DRONE_KIT.get().getDefaultInstance()`；client `KeyMapping.click(mc.options.keyUse.getKey())` 无队起飞。`keyUp` 与 `keyJump` 同时 `setDown(true)` 约 1.35 秒后释放，`DroneView.camera()` 实体 7 停在 (7.5, -52.45, 9.86)，相机 (7.5, -52.27, 9.86)，玩家仍在 (7.5, -60, 2.5)。
+- client `TeamWire.send("create",null,"")` 建队，俯角 90° 触发 V 按下及释放，`TeamWire.state().get("marks")` 返回 Grass Block (7.5, -60, 9.8594)。再次使用后 server `lvl.getEntity(7)==null` 且物品冷却，client 相机恢复至眼位，前进输入使玩家 Z 增至 4.62。
+- 首次放置障碍与玩家碰撞箱重叠，触发 SWIMMING 姿态，作废。改放在 (7,-59,6)，站立姿态使用后镜头为空；移除障碍后成功起飞。持续前进时无人机 Z=48.90、玩家 Z=4.77；越过 48 格后恢复本体视角，返航后服务端冷却比例 0.595。上述有效断言 `isError=false, ok=true`，无异常诊断。
+- 未覆盖多人、专服、完整耗电、损毁及跨维度场景。
+
 ## 2026-12-22 · p2-01（无队引导、双语反馈与四页队册）
 
 NeoForge 21.1.234 / JDK 21，AutoJS 1.0.2 独立 Rhino。主端 Dev（英文，28641，集成服）、队员 SquadMate（中文，28642），游戏仅监听本机回环 28643。两个独立 `runClient` 通过 `acceptance-runs/p2-01/isolated.gradle` 启动，第二端加 `-Pp2Guest`。最终平坦世界 `acceptance-p2-final`；`launch.py` 复用 P1 通信驱动，`check.py` 和 `pages.py` 使用 H 键回调、DOM 点击、TeamWire 发包和服务器回读。独立实例未安装可选载具。原始记录在同目录 `scripts/`、`evidence/`，h 为主端或集成服，g 为队员端。

@@ -1,0 +1,7 @@
+{
+  "targets": ["sensor"],
+  "passes": [
+    {"name":"tacticalteam:sensor", "intarget":"minecraft:main", "outtarget":"sensor"},
+    {"name":"blit", "intarget":"sensor", "outtarget":"minecraft:main"}
+  ]
+}

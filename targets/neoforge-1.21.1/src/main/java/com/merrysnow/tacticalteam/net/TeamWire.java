@@ -68,7 +68,12 @@ public final class TeamWire {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION)
-                .playToServer(ACTION_TYPE, Action.CODEC, TeamWire::onAction);
+                .playToServer(ACTION_TYPE, Action.CODEC, TeamWire::onAction)
+                .playToServer(Flight.TYPE, Flight.CODEC, (input, context) -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        com.merrysnow.tacticalteam.server.ReconDrone.control(player, input.id(), input.keys());
+                    }
+                });
         // The server must register the channel for negotiation, but must not link the client-only handler.
         if (FMLEnvironment.dist.isClient()) {
             registrar.playToClient(STATE_TYPE, State.CODEC, TeamWire::onState);
@@ -120,6 +125,14 @@ public final class TeamWire {
         public CustomPacketPayload.Type<Action> type() {
             return ACTION_TYPE;
         }
+    }
+
+    public record Flight(int id, int keys) implements CustomPacketPayload {
+        static final Type<Flight> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(TacticalTeamNeoForge121.MOD_ID, "flight"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Flight> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Flight::id, ByteBufCodecs.VAR_INT, Flight::keys, Flight::new);
+
+        @Override public Type<Flight> type() { return TYPE; }
     }
 
     public record State(CompoundTag tag) implements CustomPacketPayload {

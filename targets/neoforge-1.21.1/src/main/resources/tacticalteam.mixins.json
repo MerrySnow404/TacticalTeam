@@ -19,7 +19,8 @@
     "LimitlessVesselMixin"
   ],
   "client": [
-    "SurveyCameraMixin"
+    "SurveyCameraMixin",
+    "DroneHeatMixin"
   ],
   "injectors": {
     "defaultRequire": 1

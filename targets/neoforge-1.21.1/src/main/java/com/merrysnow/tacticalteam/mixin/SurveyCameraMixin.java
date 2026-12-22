@@ -1,5 +1,7 @@
 package com.merrysnow.tacticalteam.mixin;
 
+import com.merrysnow.tacticalteam.client.DroneView;
+import com.merrysnow.tacticalteam.server.ReconDrone;
 import com.merrysnow.tacticalteam.net.TeamWire;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -19,8 +21,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Camera.class)
 public abstract class SurveyCameraMixin {
-    @Shadow
-    protected abstract void setPosition(Vec3 position);
+    @Shadow private boolean detached;
+    @Shadow protected abstract void setRotation(float yaw, float pitch, float roll);
+    @Shadow protected abstract void setPosition(Vec3 position);
 
     @Inject(
             method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
@@ -30,9 +33,15 @@ public abstract class SurveyCameraMixin {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel clientLevel = minecraft.level;
         Entity player = minecraft.player;
-        if (clientLevel == null || player == null || entity != player || detached) {
+        if (clientLevel == null || player == null || entity != player) return;
+        ReconDrone drone = DroneView.camera();
+        if (drone != null) {
+            this.detached = true;
+            setRotation(player.getViewYRot(partialTick), player.getViewXRot(partialTick), 0);
+            setPosition(drone.getEyePosition(partialTick));
             return;
         }
+        if (detached) return;
         CompoundTag snapshot = TeamWire.state();
         long until = snapshot.getLong("surveyUntil");
         if (until <= 0L || until <= clientLevel.getGameTime()) {

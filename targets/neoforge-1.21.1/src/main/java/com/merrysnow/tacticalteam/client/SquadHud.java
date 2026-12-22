@@ -42,7 +42,7 @@ public final class SquadHud {
             lastFeedbackSeq = state.getLong("seq");
             feedbackUntil = state.getLong("now") + 100L;
         }
-        if (mc.player == null || mc.screen != null || mc.options.hideGui || state.getString("team").isEmpty()
+        if (mc.player == null || mc.screen != null || DroneView.camera() != null || mc.options.hideGui || state.getString("team").isEmpty()
                 || HudOptions.MODE.value().equals("hidden")) {
             remove();
             return;

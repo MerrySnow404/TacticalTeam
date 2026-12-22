@@ -46,6 +46,14 @@
 - 任意代码执行端点只供本机开发，禁止暴露公网或玩家生产环境；共享环境设置 token，不提交凭据，不操作无关世界/文件。首次 Minecraft EULA 必须由用户阅读并接受。
 - 仓库不可访问、依赖缺失、游戏或端点不能启动时记录具体阻塞，不能静默改用本地替代物或伪称验证完成。
 
+## 独立侦察无人机
+
+- NeoForge 1.21.1 的 `ReconDrone` 和 `DroneView` 使用独立的 `tacticalteam:recon_drone` 临时实体、物品及 `flight` 输入包，不链接载具模组。服务器校验操作者与实体 ID，每 tick 结算移动；不接受客户端坐标。标记走 `Markers.pick` 的真实镜头射线，飞行不能改变玩家本体位置或加载远处区块。改动后在不装载具模组的 AutoJS 实例验证部署、视角、标记、回收及输入恢复。
+
+- 无人机整备存主手物品 `CUSTOM_DATA`，`DroneKit` 统一校验模块、技能、经验与参数。`DroneSystems` 负责已加载区块内识别、干扰和载荷。`DroneSensor` 使用独立后处理链，不替换全局 shader；热成像绑定 `DroneHeatMixin`，仅处理可见模型。变更后检查夜视、热成像、干扰、资源重载和退出复位。同步复用 `Signals`，不得跳过就绪判定。
+
+- 无人机飞行界面由 ApricityUI `overlays/drone_feed.html` 和 `DroneHud` 驱动，整备使用 `DroneBench` / `ApricityScreen`。共用 `DroneCanvas`、960×540 fit 和系统 Microsoft YaHei；不要分发字体文件。仅拦截原版图层，保留 ApricityUI 依赖的 RenderGuiEvent.Post，检查隐藏、召回、重载和退出后的文档释放。
+
 ## 可选载具兼容
 
 - NeoForge 1.21.1 可选兼容 `ywzj_vehicle`（基线 0.6.3）。通过 `@Pseudo` Mixin 读取 `AbstractVehicle`、`Seat` 与普通 `PartUnit`，不反射、不编译链接或打包载具模组。仅在归队许可的 `startRiding` 中过滤原生分座的空位流，保留玩家选门和原生同步；升级载具模组须核对 `onEnterVehicle` 的第二个 `findFirst`、`changeSeat` 和 `WeaponUnit.shoot`。禁止占驾驶位，默认禁止专用操作位；独立机枪位的唯一例外见下。仅在线主人驾驶且有合格座时允许随乘，飞行器离地不主动乘降。`BoatAccess.supports` 用于乘降，支援 3 只能用 `callable`，不能把陆空载具、无人机或残骸视为空船。

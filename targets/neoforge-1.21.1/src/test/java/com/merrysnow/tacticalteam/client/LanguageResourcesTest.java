@@ -23,7 +23,7 @@ class LanguageResourcesTest {
 
     private static Map<String, String> translations(String language) throws IOException {
         Map<String, String> all = new HashMap<>();
-        for (String namespace : new String[]{"tacticalteam", "tacticalteam_crew", "tacticalteam_feedback"}) {
+        for (String namespace : new String[]{"tacticalteam", "tacticalteam_crew", "tacticalteam_feedback", "tacticalteam_drone"}) {
             readLanguage("/assets/" + namespace + "/lang/" + language + ".json", all);
         }
         return all;
