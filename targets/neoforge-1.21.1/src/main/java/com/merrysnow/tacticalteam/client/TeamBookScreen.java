@@ -20,16 +20,38 @@ public final class TeamBookScreen extends ApricityScreen {
     private int page;
     private String previous = "", pending = "";
     private boolean dirty = true;
+    private TabletMap map = new TabletMap(8);
+    private String lastChart = "";
+
+    static TeamBookScreen fieldMap() {
+        TeamBookScreen book = new TeamBookScreen("screens/tacticalteam/team_book.html");
+        book.page = 1;
+        return book;
+    }
+
+    private enum FlightAction { NONE, LAUNCH, RECALL, COOLDOWN }
+    private FlightAction flight = FlightAction.NONE;
+
+    private FlightAction flightAction() {
+        var player = minecraft.player;
+        if (readOnly() || player.isPassenger() || !player.isAlive() || player.isSleeping()) return FlightAction.NONE;
+        if (DroneView.camera() != null) return FlightAction.RECALL;
+        var kit = com.merrysnow.tacticalteam.TacticalTeamNeoForge121.DRONE_KIT.get();
+        if (!player.getMainHandItem().is(kit)) return FlightAction.NONE;
+        return player.getCooldowns().isOnCooldown(kit) ? FlightAction.COOLDOWN : FlightAction.LAUNCH;
+    }
+
+    private void toggleFlight() {
+        if (flight != flightAction() || minecraft.gameMode == null) return;
+        if (flight == FlightAction.RECALL) DroneView.recall();
+        else if (flight == FlightAction.LAUNCH) minecraft.gameMode.useItem(minecraft.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        else return;
+        onClose();
+    }
 
     public TeamBookScreen(String path) {
         super(path);
         setPauseGame(false);
-    }
-
-    static TeamBookScreen crew() {
-        TeamBookScreen book = new TeamBookScreen("screens/tacticalteam/team_book.html");
-        book.page = 2;
-        return book;
     }
 
     private static String t(String cn, String en) {
@@ -51,7 +73,7 @@ public final class TeamBookScreen extends ApricityScreen {
 
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
         if (CommandWheel.CEASE.matches(key, scan)) { CommandWheel.cease(); return true; }
-        if (!CommandWheel.BOOK.matches(key, scan) && !CommandWheel.CREW.matches(key, scan)) return super.keyPressed(key, scan, modifiers);
+        if (!CommandWheel.BOOK.matches(key, scan)) return super.keyPressed(key, scan, modifiers);
         onClose();
         return true;
     }
@@ -67,8 +89,24 @@ public final class TeamBookScreen extends ApricityScreen {
             if (list != null && (newPanel || language != renderedLanguage)) {
                 renderedLanguage = language;
                 panel = list;
-                previous = "";
+                previous = lastChart = "";
                 dirty = true;
+                if (newPanel) {
+                    doc.getElementById("back").addEventListener("click", e -> onClose());
+                    doc.getElementById("scale").addEventListener("click", e -> {
+                        map = map.next();
+                        dirty = true;
+                    });
+                    doc.getElementById("hudMode").addEventListener("click", e -> {
+                        HudOptions.MODE.next();
+                        dirty = true;
+                    });
+                    doc.getElementById("flight").addEventListener("click", e -> toggleFlight());
+                    doc.getElementById("bench").addEventListener("click", e -> {
+                        var current = flightAction();
+                        if (current == FlightAction.LAUNCH || current == FlightAction.COOLDOWN) minecraft.setScreen(new DroneBench(this));
+                    });
+                }
                 for (int i = 0; i < 4; i++) {
                     int n = i;
                     Element tab = doc.getElementById("tab"+i);
@@ -86,7 +124,9 @@ public final class TeamBookScreen extends ApricityScreen {
                     });
                 }
             }
-            if (list != null && (dirty || state != TeamWire.state())) {
+            FlightAction current = flightAction();
+            if (list != null && (dirty || state != TeamWire.state() || flight != current)) {
+                flight = current;
                 dirty = false;
                 state = TeamWire.state();
                 paint(doc);
@@ -140,7 +180,40 @@ public final class TeamBookScreen extends ApricityScreen {
 
     private void paint(Document d) {
         boolean inTeam = !state.getString("team").isEmpty();
-        if (!inTeam) page = 0;
+        if (!inTeam && !state.isEmpty()) {
+            if (page != 0) panel.setScrollTop(0);
+            page = 0;
+        }
+        boolean field = inTeam && page == 1;
+        d.getElementById("side").setAttribute("class", field ? "hidden" : "");
+        d.getElementById("field").setAttribute("class", field ? "" : "hidden");
+        panel.setAttribute("class", field ? "panel waypoints" : "panel");
+        d.getElementById("brand").setTextContent(I18n.get("item.tacticalteam.tactical_tablet"));
+        d.getElementById("hudMode").setTextContent("HUD  /  " + I18n.get("tt.hud.value." + HudOptions.MODE.value()));
+        boolean bench = flight == FlightAction.LAUNCH || flight == FlightAction.COOLDOWN;
+        d.getElementById("bench").setAttribute("class", bench ? "" : "hidden");
+        d.getElementById("bench").setTextContent(t("无人机整备", "Drone bench"));
+        Element flightButton = d.getElementById("flight");
+        flightButton.setAttribute("class", switch (flight) {
+            case NONE -> "hidden";
+            case COOLDOWN -> "locked";
+            default -> "active";
+        });
+        flightButton.setTextContent(switch (flight) {
+            case LAUNCH -> I18n.get("drone.tacticalteam.launch");
+            case RECALL -> I18n.get("drone.tacticalteam.recall");
+            case COOLDOWN -> t("冷却中", "Cooldown");
+            default -> "";
+        });
+        int down = rows("down").size();
+        d.getElementById("alert").setTextContent(inTeam && down > 0 ? t("待救援 ", "Down: ") + down : "");
+        String scope = I18n.get("tt." + CommandWheel.scope);
+        if (CommandWheel.selected != null) {
+            scope = rows("maids").stream().filter(m -> m.getString("id").equals(CommandWheel.selected.toString()))
+                    .map(m -> m.getString("name")).findFirst().orElse("—");
+        }
+        d.getElementById("scope").setTextContent(inTeam ? t("指挥  /  ", "Scope  /  ") + scope : "");
+        if (field) plot(d);
         if (!inTeam || readOnly()) pending = "";
         for (int i=0; i<4; i++) {
             String style = i == page ? "tab active" : inTeam ? "tab" : "tab locked";
@@ -151,7 +224,7 @@ public final class TeamBookScreen extends ApricityScreen {
         d.getElementById("maids").setTextContent(inTeam ? rows("maids").size()+t(" 女仆", " M") : "");
         d.getElementById("badges").setTextContent(inTeam ? "LV. "+Integer.bitCount(state.getInt("badges")) : "");
         d.getElementById("formation").setTextContent(inTeam ? t("阵型  /  ", "FORMATION  /  ")+formation(state.getString("formation")) : "");
-        d.getElementById("back").setTextContent(t("返回", "Back"));
+        d.getElementById("back").setTextContent(t("ESC  返回", "ESC  Back"));
         var player = minecraft.player;
         d.getElementById("coords").setTextContent(player == null ? "" :
                 "X " + player.getBlockX() + "   Y " + player.getBlockY() + "   Z " + player.getBlockZ());
@@ -244,6 +317,40 @@ public final class TeamBookScreen extends ApricityScreen {
         return out.append("</div>").toString();
     }
 
+    private void plot(Document doc) {
+        doc.getElementById("bearing").setTextContent(t("北 ↑    + 自己     ◆ 队员     数字 标记", "N ↑    + You     ◆ Team     01–16 Pins"));
+        doc.getElementById("scale").setTextContent(map.grid() + t(" m / 格  ↻", " m / grid  ↻"));
+        doc.getElementById("legend").setTextContent(t("边框标记仅示方向   /   点击右上角切换比例", "Edge pins show direction only   /   Click scale to zoom"));
+        StringBuilder out = new StringBuilder();
+        for (int x = TabletMap.WIDTH / 2 % 40; x < TabletMap.WIDTH; x += 40)
+            out.append("<div class='grid' style='left:").append(x).append("px;top:0;width:1px;height:238px'></div>");
+        for (int z = TabletMap.HEIGHT / 2 % 40; z < TabletMap.HEIGHT; z += 40)
+            out.append("<div class='grid' style='top:").append(z).append("px;left:0;height:1px;width:488px'></div>");
+        var player = minecraft.player;
+        out.append("<div class='pin origin' style='left:234px;top:109px'>+</div>");
+        for (String group : List.of("players", "maids", "marks")) {
+            int index = 0;
+            for (CompoundTag item : rows(group)) {
+                index++;
+                if (player == null || state.getString("self").equals(item.getString("id"))) continue;
+                var pin = map.project(item, player.getX(), player.getZ());
+                if (pin == null) continue;
+                boolean mark = group.equals("marks");
+                boolean down = "down".equals(item.getString("kind")) || (!mark && rows("down").stream()
+                        .anyMatch(d -> d.getString("id").equals(item.getString("id"))));
+                out.append("<div class='pin").append(mark ? " point" : "").append(pin.edge() ? " edge" : "")
+                        .append(down ? " casualty" : "").append("' style='left:").append(pin.x() - 12)
+                        .append("px;top:").append(pin.z() - 10).append("px'>")
+                        .append(mark ? Integer.toString(index) : down ? "+" : "◆").append("</div>");
+            }
+        }
+        String html = out.toString();
+        if (!html.equals(lastChart)) {
+            doc.getElementById("chart").setInnerHTML(html);
+            lastChart = html;
+        }
+    }
+
     private String map() {
         long now = state.getLong("now");
         long active = state.getLong("surveyUntil") - now;
@@ -261,28 +368,10 @@ public final class TeamBookScreen extends ApricityScreen {
                 onClose();
             });
         }
-        StringBuilder out = new StringBuilder(row(t("观察范围 32 格 · 时限 20 秒", "32 block radius · 20 seconds"),control));
-        out.append(label(t("北 ↑   每格 8 米   /   + 自己    ◆ 队员    数字 标记", "N ↑   8 m grid   /   + You    ◆ Team    01–16 Pins")));
-        out.append("<div class='chart'>");
-        for (int x=0; x<640; x+=40) out.append("<div class='grid' style='left:").append(x).append("px;top:0;width:1px;height:174px'></div>");
-        for (int z=7; z<174; z+=40) out.append("<div class='grid' style='top:").append(z).append("px;left:0;height:1px;width:640px'></div>");
-        var player = Minecraft.getInstance().player;
-        for (String group : List.of("players", "maids", "marks")) {
-            int index = 0;
-            for (CompoundTag item : rows(group)) {
-                index++;
-                if (player == null || !item.getBoolean("same") || "suspended".equals(item.getString("state"))
-                        || state.getString("self").equals(item.getString("id"))) continue;
-                double x = (item.getDouble("x")-player.getX())*5;
-                double z = (item.getDouble("z")-player.getZ())*5;
-                double divisor = Math.max(1, Math.max(Math.abs(x)/305, Math.abs(z)/74));
-                boolean pin = group.equals("marks");
-                out.append("<div class='pin ").append(pin ? "point" : "").append("' style='left:")
-                        .append((pin ? 308 : 310)+Math.round(x/divisor)).append("px;top:").append(77+Math.round(z/divisor))
-                        .append("px'>").append(pin ? Integer.toString(index) : "◆").append("</div>");
-            }
+        StringBuilder out = new StringBuilder(row(t("伴飞  32 m · 20 s", "Survey  32 m · 20 s"),control));
+        for (CompoundTag support : rows("support")) {
+            if ("discover".equals(support.getString("action"))) out.append(supportRow(support));
         }
-        out.append("<div class='pin origin' style='left:310px;top:77px'>+</div></div>");
         out.append(label(t("共享点位  /  X · Y · Z", "Waypoints  /  X · Y · Z")+"     "+rows("marks").size()+" / 16"));
         int index = 0;
         for (CompoundTag m : rows("marks")) {
@@ -303,9 +392,15 @@ public final class TeamBookScreen extends ApricityScreen {
                 case "place" -> t("地点", "Place");
                 default -> t("实体", "Entity");
             };
-            out.append(row(index+"  /  "+kind+" · "+m.getString("name")+quantity+"    "+coords,buttons));
+            out.append("<div class='entry'><div class='bar'><span class='name'>")
+                    .append(safe(index+"  /  "+kind+" · "+m.getString("name")+quantity))
+                    .append("</span></div><div class='bar'><span class='name hint'>").append(safe(coords))
+                    .append("</span>").append(buttons).append("</div></div>");
         }
-        if (rows("marks").isEmpty()) out.append(row(t("返回世界按 V 共享标记", "Press V in the world to share a point"),""));
+        if (rows("marks").isEmpty() && !readOnly()) {
+            String key = CommandWheel.MARK.getTranslatedKeyMessage().getString();
+            out.append(row(t("返回世界按 "+key+" 共享标记", "Press "+key+" in the world to share a point"),""));
+        }
         return out.toString();
     }
 
@@ -378,20 +473,22 @@ public final class TeamBookScreen extends ApricityScreen {
         }
         if (leader() && !rows("signals").isEmpty()) out.append(send(t("全部取消", "Cancel all"),"cancel","",session));
         out.append("</div>").append(label(t("小队支援", "Support")));
-        for (CompoundTag s : rows("support")) {
-            String action = s.getString("action");
-            long left = s.getLong("cooldown");
-            String control = !s.getBoolean("unlocked") ? "<span class='hint'>"+t("未解锁", "Locked")+"</span>"
-                    : left > 0 ? "<span class='accent'>"+(left+19)/20+" s</span>" : send(t("请求", "Request"),"support","",action);
-            String title = I18n.get("tt.support."+action);
-            if ("discover".equals(action) && s.getBoolean("unlocked")) {
-                title += t(" · 已发现 ", " · Explored ") + state.getInt("areaCount");
-            }
-            out.append(row(title,control));
-        }
+        for (CompoundTag s : rows("support")) out.append(supportRow(s));
         out.append(label(t("通信", "Comms")));
         for (CompoundTag c : rows("comm")) out.append(row(SquadHud.caption(c),""));
         return out.toString();
+    }
+
+    private String supportRow(CompoundTag s) {
+        String action = s.getString("action");
+        long left = s.getLong("cooldown");
+        String control = !s.getBoolean("unlocked") ? "<span class='hint'>"+t("未解锁", "Locked")+"</span>"
+                : left > 0 ? "<span class='accent'>"+(left+19)/20+" s</span>" : send(t("请求", "Request"),"support","",action);
+        String title = I18n.get("tt.support."+action);
+        if ("discover".equals(action) && s.getBoolean("unlocked")) {
+            title += t(" · 已发现 ", " · Explored ") + state.getInt("areaCount");
+        }
+        return row(title,control);
     }
 
     private String scope(String key, String id, String text) {

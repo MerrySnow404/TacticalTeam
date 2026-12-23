@@ -1,5 +1,6 @@
 package com.merrysnow.tacticalteam.client;
 
+import com.merrysnow.tacticalteam.TacticalTeamNeoForge121;
 import com.merrysnow.tacticalteam.net.TeamWire;
 import java.util.UUID;
 import com.sighs.apricityui.screen.ApricityScreen;
@@ -42,7 +43,6 @@ public final class CommandWheel extends ApricityScreen {
         setShowDefaultBackground(false);
     }
 
-    static final KeyMapping CREW = new KeyMapping("key.tacticalteam.crew", GLFW.GLFW_KEY_LEFT_BRACKET, CATEGORY);
     static final KeyMapping CEASE = new KeyMapping("key.tacticalteam.cease", GLFW.GLFW_KEY_RIGHT_BRACKET, CATEGORY);
 
     static void cease() {
@@ -51,17 +51,31 @@ public final class CommandWheel extends ApricityScreen {
         }
     }
 
-    private static final KeyMapping HUD = new KeyMapping("key.tacticalteam.hud", GLFW.GLFW_KEY_J, CATEGORY);
-
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent event) {
-        event.register(HUD);
         event.register(WHEEL);
         event.register(MARK);
         event.register(READY);
         event.register(BOOK);
-        event.register(CREW);
         event.register(CEASE);
+    }
+
+    @SubscribeEvent
+    public static void tablet(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+        if (!event.getLevel().isClientSide() || !event.getItemStack().is(TacticalTeamNeoForge121.TABLET.get())) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (event.getEntity() != mc.player || mc.screen != null) return;
+        event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
+        event.setCanceled(true);
+        TabletInHand.use(mc, event.getHand());
+    }
+
+    @SubscribeEvent
+    public static void tabletTip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        if (event.getItemStack().is(TacticalTeamNeoForge121.TABLET.get())) {
+            event.getToolTip().add(Component.translatable("tt.tablet.tip", BOOK.getTranslatedKeyMessage())
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
     }
 
     @SubscribeEvent
@@ -77,10 +91,6 @@ public final class CommandWheel extends ApricityScreen {
         if (mc.player == null) return;
         boolean spectator = mc.player.isSpectator();
         while (CEASE.consumeClick()) cease();
-        while (CREW.consumeClick()) {
-            if (mc.screen == null && !spectator && TeamWire.state().getBoolean("crewEnabled")
-                    && !vehicleBinding(mc, CREW)) mc.setScreen(TeamBookScreen.crew());
-        }
         if (mc.screen != null && !spectator) return;
         while (MARK.consumeClick()) if (!spectator && !vehicleBinding(mc, MARK)) TeamWire.send("mark", null, "");
         while (READY.consumeClick()) if (!spectator && !vehicleBinding(mc, READY)) {
@@ -91,9 +101,6 @@ public final class CommandWheel extends ApricityScreen {
             while (WHEEL.consumeClick()) { }
         }
         if (mc.screen != null) return;
-        while (HUD.consumeClick()) {
-            if (!vehicleBinding(mc, HUD)) HudOptions.MODE.next();
-        }
         if (BOOK.consumeClick() && !vehicleBinding(mc, BOOK)) {
             mc.setScreen(new TeamBookScreen("screens/tacticalteam/team_book.html"));
         }

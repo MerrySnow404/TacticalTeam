@@ -18,10 +18,18 @@ final class DroneBench extends ApricityScreen {
     private View last;
     private record View(DroneKit kit, int xp, boolean creative, int hover, int selection, net.minecraft.locale.Language language) {}
 
-    DroneBench() {
+    private final TeamBookScreen tablet;
+
+    DroneBench(TeamBookScreen tablet) {
         super("screens/tacticalteam/drone_bench.html");
+        this.tablet = tablet;
         setPauseGame(false);
         setShowDefaultBackground(false);
+    }
+
+    @Override public void onClose() {
+        if (minecraft.player != null && DroneView.camera() == null) minecraft.setScreen(tablet);
+        else super.onClose();
     }
 
     @Override public void tick() {
@@ -41,12 +49,6 @@ final class DroneBench extends ApricityScreen {
         if (pos.x >= LEFT && pos.x < LEFT + WIDTH) return row;
         if (pos.x >= RIGHT && pos.x < RIGHT + WIDTH) return DroneKit.UPGRADE + row;
         return -1;
-    }
-
-    @Override public boolean keyPressed(int key, int scan, int modifiers) {
-        if (!DroneView.BENCH.matches(key, scan)) return super.keyPressed(key, scan, modifiers);
-        onClose();
-        return true;
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {

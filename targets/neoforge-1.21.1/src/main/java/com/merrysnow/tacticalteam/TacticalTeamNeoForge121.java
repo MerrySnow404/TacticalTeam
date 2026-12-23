@@ -34,6 +34,7 @@ public final class TacticalTeamNeoForge121 {
                     .eyeHeight(0.18F).noSave().noSummon().clientTrackingRange(8).updateInterval(1)
                     .build(MOD_ID + ":recon_drone"));
     public static final Supplier<Item> DRONE_KIT = ITEMS.register("recon_drone", ReconDrone.Kit::new);
+    public static final Supplier<Item> TABLET = ITEMS.registerSimpleItem("tactical_tablet", new Item.Properties().stacksTo(1));
 
     public TacticalTeamNeoForge121(ModContainer container, IEventBus bus) {
         container.registerConfig(ModConfig.Type.SERVER, SERVER);
@@ -43,7 +44,10 @@ public final class TacticalTeamNeoForge121 {
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(DRONE_KIT.get());
+        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(TABLET.get());
+            event.accept(DRONE_KIT.get());
+        }
     }
 }
 

@@ -30,10 +30,8 @@ public final class DroneView {
     private static boolean released;
     private static int lastKeys;
 
-    static final KeyMapping BENCH = new KeyMapping("key.tacticalteam.drone_bench", GLFW.GLFW_KEY_U, "key.categories.tacticalteam");
     static final KeyMapping VISION = new KeyMapping("key.tacticalteam.drone_sensor", GLFW.GLFW_KEY_N, "key.categories.tacticalteam");
     static final KeyMapping SYNC = new KeyMapping("key.tacticalteam.drone_sync", GLFW.GLFW_KEY_X, "key.categories.tacticalteam");
-    static final KeyMapping DEPLOY = new KeyMapping("key.tacticalteam.drone_deploy", GLFW.GLFW_KEY_Z, "key.categories.tacticalteam");
     static int zoom, mode;
     static double fov = 70;
 
@@ -42,8 +40,6 @@ public final class DroneView {
     public static boolean thermal() { return mode == 2 && camera() != null && DroneSensor.active(); }
 
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) {
-        event.register(DEPLOY);
-        event.register(BENCH);
         event.register(VISION);
         event.register(SYNC);
     }
@@ -51,7 +47,8 @@ public final class DroneView {
     @SubscribeEvent public static void tooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
         if (event.getItemStack().is(TacticalTeamNeoForge121.DRONE_KIT.get())) {
             event.getToolTip().add(net.minecraft.network.chat.Component.translatable("drone.tacticalteam.tip",
-                    DEPLOY.getTranslatedKeyMessage(), BENCH.getTranslatedKeyMessage()).withStyle(net.minecraft.ChatFormatting.GRAY));
+                    Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage(), CommandWheel.BOOK.getTranslatedKeyMessage())
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     }
 
@@ -73,16 +70,6 @@ public final class DroneView {
     @SubscribeEvent public static void actions(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         ReconDrone drone = camera();
-        while (DEPLOY.consumeClick()) {
-            if (mc.screen != null || mc.player == null || mc.gameMode == null || mc.player.isSpectator()) continue;
-            if (drone != null) PacketDistributor.sendToServer(new TeamWire.Flight(drone.getId(), DroneFlight.RECALL));
-            else if (mc.player.getMainHandItem().is(TacticalTeamNeoForge121.DRONE_KIT.get()))
-                mc.gameMode.useItem(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND);
-        }
-        while (BENCH.consumeClick()) {
-            if (mc.screen == null && drone == null && mc.player != null && !mc.player.isSpectator()
-                    && mc.player.getMainHandItem().is(TacticalTeamNeoForge121.DRONE_KIT.get())) mc.setScreen(new DroneBench());
-        }
         while (VISION.consumeClick()) if (drone != null && mc.screen == null) mode = (mode + 1) % (drone.kit().thermal() ? 3 : 2);
         while (SYNC.consumeClick()) if (drone != null && drone.alert() >= 0 && mc.screen == null) DroneHud.sync();
     }
@@ -150,10 +137,14 @@ public final class DroneView {
         event.setSwingHand(false);
         event.setCanceled(true);
         if (event.isAttack()) PacketDistributor.sendToServer(new TeamWire.Flight(drone.getId(), DroneKit.FIRE));
-        if (event.isUseItem() && released) {
-            released = false;
-            PacketDistributor.sendToServer(new TeamWire.Flight(drone.getId(), DroneFlight.RECALL));
-        }
+        if (event.isUseItem() && released) recall();
+    }
+
+    static void recall() {
+        ReconDrone drone = camera();
+        if (drone == null) return;
+        released = false;
+        PacketDistributor.sendToServer(new TeamWire.Flight(drone.getId(), DroneFlight.RECALL));
     }
 
     @SubscribeEvent

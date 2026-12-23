@@ -4,51 +4,65 @@
 <meta name="aui-mouse-events" content="intercept">
 <style>
 * { box-sizing:border-box; font-family:"Microsoft YaHei", sans-serif }
-body { margin:0; background:#070b10; color:#f4f6f7; font-size:16px }
-main { position:absolute; width:960px; height:540px; background-image:url('relief.png'); overflow:hidden }
-nav,header,footer,.row,.tools,.center { display:flex; align-items:center; gap:8px }
-nav { position:absolute; left:30px; top:19px; gap:4px }
-button { padding:7px 12px; border:0; border-radius:0; background:#34434c; color:#f5f8fb; font-size:16px; white-space:nowrap }
-.tab { width:161px; height:42px; padding:11px 0 0; font-size:15px; white-space:nowrap; background:#27313cda; border-bottom:3px solid #72818b }
+body { margin:0; background:#03080c88; color:#f4f7fa; font-size:16px }
+main { position:absolute; width:960px; height:540px; background-image:url('tablet.png'); overflow:hidden }
+nav,header,footer,.row,.tools,.center,.legend,.bar { display:flex; align-items:center; gap:8px }
+header { position:absolute; left:97px; top:32px; height:41px; width:809px; gap:15px; color:#c4d5dc }
+#brand { font-size:20px; font-weight:bold; color:#f6f8fb }
+.serial { font-size:13px; color:#90aeb9; flex:1 }
+#badges,.accent { color:#ffc328; font-weight:bold }
+#alert { color:#ff9277; font-weight:bold }
+nav { position:absolute; left:54px; top:89px; gap:5px }
+button { padding:7px 11px; border:0; border-radius:0; background:#334653; color:#f5f8fb; font-size:15px; white-space:nowrap }
+.tab { width:209px; height:37px; padding:8px 0 0; font-size:16px; background:#243542; border-bottom:2px solid #4d6978 }
 .active { color:#081015; background:#ffc328; font-weight:bold; border-color:#fff1aa }
 .danger { color:#ffac91; background:#432823 }
 button:hover { color:#080e13; background:#f3f6f7; border-color:#ffc328 }
 .danger:hover,.armed { background:#ff8058; color:#100905 }
-.locked,.locked:hover { color:#8d9aa3; background:#1c242be6; border-color:#404950 }
-header { position:absolute; right:32px; top:29px; gap:15px; color:#d7e8ee }
-#badges,.accent { color:#ffc328; font-weight:bold }
-aside { position:absolute; left:30px; top:91px; width:209px; border-top:4px solid #ffc328 }
-.brand { margin-top:9px; font-size:14px; color:#ffc328; font-weight:bold }
-#title { font-size:25px; font-weight:bold; margin-top:4px }
-.emblem { position:absolute; left:6px; top:88px; width:194px; height:194px }
-#formation { position:absolute; top:308px; color:#73ceff; font-size:18px }
-#coords { position:absolute; top:342px; width:209px; padding-top:8px; border-top:1px solid #74858e; font-size:14px; color:#dce6ea }
-#list { position:absolute; top:91px; left:269px; width:671px; height:380px; padding-right:16px; overflow-y:auto }
-.label { padding:5px 10px; margin:0 0 4px; font-size:15px; color:#08131b; background:#71c5ef; font-weight:bold }
-.row,.tools { min-height:45px; padding:5px 9px; margin-bottom:3px; background:#111a21ec; border-left:3px solid #475a66 }
+.locked,.locked:hover { color:#93a3aa; background:#1c242be6; border-color:#404950 }
+aside { position:absolute; left:54px; top:139px; width:178px; height:310px; background:#101f28da; border-top:3px solid #ffc328; padding:10px }
+#title { font-weight:bold; font-size:19px }
+.emblem { position:absolute; left:14px; top:49px; width:150px; height:150px }
+#formation,#scope { position:absolute; top:221px; width:158px; color:#81d3ff; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#scope { top:254px; padding-top:9px; border-top:1px solid #405761; color:#f2f6f8 }
+.panel { position:absolute; left:247px; top:139px; width:670px; height:310px; padding-right:12px; overflow-y:auto }
+.waypoints { left:557px; width:360px }
+.label { padding:5px 10px; margin:0 0 4px; font-size:15px; color:#9adaff; background:#1a3444; border-left:3px solid #7dd5ff; font-weight:bold }
+.row,.tools { min-height:44px; padding:5px 9px; margin-bottom:3px; background:#111d26f7; border-left:3px solid #475a66 }
 .row:hover { border-color:#ffc328; background:#243039 }
 .name { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.hint { color:#b4c8d2; font-size:15px }
-.tools { flex-wrap:wrap; margin-bottom:12px }
+.hint { color:#bdd2dc; font-size:14px }
+.tools { flex-wrap:wrap; margin-bottom:10px }
 .options button { width:298px; text-align:left; border-left:3px solid #71c5ef }
-.empty { font-size:27px; font-weight:bold; padding:16px; background:#ffc328; color:#0e1316 }
-.guide { padding:22px 16px; background:#111a21ed; font-size:17px }
-.center { padding:0 16px 20px; background:#111a21ed }
+.empty { font-size:25px; font-weight:bold; padding:20px 20px 0; background:#12222d; color:#ffc328; border-top:3px solid #ffc328 }
+.guide { padding:18px 20px; background:#12222d; font-size:17px }
+.center { padding:0 20px 23px; background:#12222d }
 .center button { padding:10px 15px }
-footer { position:absolute; left:30px; bottom:19px; width:900px; height:37px; border-top:1px solid #5f717e; padding-top:9px }
-#feedback { width:680px; color:#ffda72; font-size:15px }
-#back { width:50px }
-.key { padding:2px 6px; font-weight:bold; color:#101519; background:#ebf2f5; font-size:13px }
-.chart { position:relative; width:640px; height:174px; overflow:hidden; background:#131f26; background-image:url('relief.png'); background-position:center; border:1px solid #627783; margin-bottom:6px }
-.grid { position:absolute; background:#97cbed40 }
-.pin { position:absolute; width:20px; height:20px; text-align:center; font-size:15px; line-height:20px; color:#58cfff; font-weight:bold }
-.point { width:24px; white-space:nowrap; font-size:13px; background:#ffc328; color:#101318 }
-.origin { color:white; border:1px solid white; border-radius:10px; line-height:17px }
+footer { position:absolute; left:54px; top:464px; width:852px; height:44px; gap:15px }
+#feedback { flex:1; color:#ffda72; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#coords { font-size:14px; color:#b6ced9 }
+#back,#hudMode { padding:6px 10px; font-size:14px }
+#field { position:absolute; left:54px; top:139px; width:488px; height:310px; background:#132631 }
+.bar,.legend { height:36px; padding:0 9px; font-size:14px; color:#b4d1df }
+.bar { background:#1a3444; color:#9adaff; font-weight:bold }
+#scale { padding:4px 10px; font-size:14px }
+#chart { position:relative; width:488px; height:238px; overflow:hidden; background-image:url('relief.png'); background-position:center }
+.grid { position:absolute; background:#97cbed3d }
+.pin { position:absolute; width:24px; height:20px; text-align:center; font-size:16px; line-height:20px; color:#58cfff; font-weight:bold }
+.point { white-space:nowrap; font-size:13px; background:#ffc328; color:#101318 }
+.edge { border:1px solid #ffc328; background:#271f0f; color:#ffc328; line-height:18px }
+.casualty { background:#ff7959; color:#100905 }
+.origin { color:#fff; border:1px solid #fff; border-radius:10px; width:20px; line-height:17px }
+.entry { background:#14232e; padding:7px 10px; margin-bottom:4px; border-left:3px solid #ffc328 }
+.entry .bar { background:#14232e; padding:0; height:28px; font-size:15px; color:#eef6fa }
+.entry button { padding:5px 8px; font-size:14px }
+.hidden { display:none }
 </style></head>
 <body><main>
+<header><span id="brand"></span><span class="serial">TT  /  FIELD OS</span><button id="bench" class="hidden"></button><button id="flight" class="hidden"></button><span id="alert"></span><span id="players"></span><span id="maids"></span><span id="badges"></span></header>
 <nav><button class="tab" id="tab0"></button><button class="tab" id="tab1"></button><button class="tab" id="tab2"></button><button class="tab" id="tab3"></button></nav>
-<header><span id="players"></span><span id="maids"></span><span id="badges"></span></header>
-<aside><div class="brand">TACTICAL TEAM</div><div id="title"></div><img class="emblem" src="bearing.png"><div id="formation"></div><div id="coords"></div></aside>
-<div id="list"></div>
-<footer><div id="feedback"></div><span class="key">CTRL</span> + / − <span class="key">ESC</span><span id="back"></span></footer>
+<aside id="side"><div id="title"></div><img class="emblem" src="bearing.png"><div id="formation"></div><div id="scope"></div></aside>
+<div id="field" class="hidden"><div class="bar"><span id="bearing" class="name"></span><button id="scale"></button></div><div id="chart"></div><div class="legend" id="legend"></div></div>
+<div id="list" class="panel"></div>
+<footer><div id="feedback"></div><span id="coords"></span><button id="hudMode"></button><button id="back"></button></footer>
 </main></body></html>

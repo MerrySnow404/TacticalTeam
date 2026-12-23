@@ -156,7 +156,7 @@ final class DroneHud {
 
     private void controls() {
         a.c.setFont("13px Microsoft YaHei");
-        hint(key(DroneView.DEPLOY)+" / "+key(mc.options.keyUse),t("recall"),40,385);
+        hint(key(mc.options.keyUse),t("recall"),40,385);
         hint(key(DroneView.VISION),t("sensor"),40,413);
         hint(key(CommandWheel.MARK),t("mark"),40,441);
         hint(t("wheel"),t("zoom"),40,469);

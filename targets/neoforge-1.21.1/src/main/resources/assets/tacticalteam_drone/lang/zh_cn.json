@@ -1,9 +1,8 @@
 {
   "item.tacticalteam.recon_drone": "侦察无人机",
   "entity.tacticalteam.recon_drone": "侦察无人机",
-  "key.tacticalteam.drone_bench": "无人机 · 整备",
-  "key.tacticalteam.drone_deploy": "无人机 · 放飞 / 召回",
-  "drone.tacticalteam.tip": "%s 放飞 / 召回    %s 整备",
+  "drone.tacticalteam.tip": "%s 放飞 / 召回    %s 战术平板 → 无人机整备",
+  "drone.tacticalteam.launch": "放飞无人机",
   "drone.tacticalteam.ready": "就绪",
   "key.tacticalteam.drone_sensor": "无人机 · 切换镜头",
   "key.tacticalteam.drone_sync": "无人机 · 分配同步目标 / 发令",

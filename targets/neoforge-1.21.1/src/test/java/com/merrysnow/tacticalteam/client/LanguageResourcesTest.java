@@ -23,7 +23,7 @@ class LanguageResourcesTest {
 
     private static Map<String, String> translations(String language) throws IOException {
         Map<String, String> all = new HashMap<>();
-        for (String namespace : new String[]{"tacticalteam", "tacticalteam_crew", "tacticalteam_feedback", "tacticalteam_drone"}) {
+        for (String namespace : new String[]{"tacticalteam", "tacticalteam_crew", "tacticalteam_feedback", "tacticalteam_drone", "tacticalteam_tablet"}) {
             readLanguage("/assets/" + namespace + "/lang/" + language + ".json", all);
         }
         return all;
@@ -89,7 +89,8 @@ class LanguageResourcesTest {
     void dynamicKeysUsedByHudWheelAndRosterHaveFallbacks() throws IOException {
         var values = translations("en_us");
         Map.of(
-                "key.tacticalteam.", "wheel mark ready book hud",
+                "key.tacticalteam.", "wheel mark ready book cease drone_sensor drone_sync",
+                "drone.tacticalteam.", "tip launch recall",
                 "tt.", "go guard regroup hold all one dawn dusk cancel confirm rescue.busy empty.state empty.team",
                 "tt.comm.", "confirm arrived failed down rescue chatter",
                 "tt.support.", "discover share_supply call_boat",

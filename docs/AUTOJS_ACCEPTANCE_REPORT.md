@@ -1,5 +1,37 @@
 # Tactical Team AutoJS 实机验收记录
 
+## 2026-12-23 · tt-pitch-01（手持平板俯仰）
+
+NeoForge 1.21.1 / JDK 21，`clean build verifyHotDebug` 通过，108 tests，0 失败或跳过。AutoJS 1.0.2 独立 Rhino，端口 28641；`status` 确认 client 和入世界后的 server，首条 client eval 均 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、失焦不暂停。所有 eval 均 ok，无 isError 或异常 diagnostics。
+
+单人隔离世界 `tt-pitch-01`，server 用 `item replace` 放置平板及副手火把，client 通过 `setXRot` 观察双手 −30°、0°、27°、55°、90° 和单手 0°、27°、60°：平视和上望时机身在下缘，向下看逐步转正，55° 与 90° 的双手姿态一致。切中文、编入两名女仆，连续低头、抬头、再低头，回到 12° 后调用 `KeyMapping.click(mc.options.keyUse.getKey())`，断言标题为「共享地图」。已恢复英文并正常退出。实机窗口 854×480，其他宽高比仅做姿态单测。下方早期手持预览不代表本次俯仰曲线。
+
+## 2026-12-23 · tablet-record（标题统一与实机录制）
+
+NeoForge 1.21.1，JDK 21，`clean build verifyHotDebug` 107 tests 全部通过。AutoJS 1.0.2 独立 Rhino，28641，`status` 确认 client / 集成服 server，入世界前后 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、失焦不暂停。试录 `tt-tablet-record` 的缓冲区写入探针失败，改用 STB 写帧成功，客户端后因运行超时退出。正式录制使用新世界 `tt-tablet-record2`，建队页初次读取过早，待控件加载后重试成功。server 设置场景和两名在编女仆；client 触发 V、`KeyMapping.click(mc.options.keyUse.getKey())`、地图比例、分配与页签切换。正式采集 820 帧，无 isError，ok=true，无异常 diagnostics；退出前恢复英文。成片 854×480，30 fps，714 帧可解码。手持和窗口均显示「战术平板」。下方[四帧预览](tablet-lift.jpg)已更新为此次录制画面。
+
+## 2026-12-23 · tablet-lift（第一人称仪表盘与抬起）
+
+NeoForge 1.21.1 / JDK 21，最终 `clean build verifyHotDebug` 通过，107 项测试，0 失败、错误或跳过。AutoJS 1.0.2 端口 28641，独立 Rhino；`status` 确认入世界前 client、入世界后 client/server。两次均新建隔离世界，首条 client eval 为 `AutoJS.background(true)`，鼠标未抓取，GLFW 212993、静音、失焦不暂停。第二次启动时端点就绪前连接被拒，随后重试成功。执行的 eval 均 ok、无 isError 或异常 diagnostics。未改窗口、EULA 或旧存档。
+
+- 初版 `tt-tablet-lift`：单手、副手、双手和低头截图；发现平视时原版血条压住底栏，调整握持位置后重建。最终 `tt-tablet-lift2`：server 通过 `item replace` 给平板，client `mc.gameMode.useItem(p,hand.MAIN_HAND)` 返回 CONSUME，中途改选快捷栏，超过 650 ms 仍无界面；切回后 `KeyMapping.click(mc.options.keyUse.getKey())` 约 200 ms 尚无界面，随后打开无队编成。
+- server 设置水面、栈道等地表并编入 Mira、Yuki，client 重载为中文，V 标点。使用键触发时 `Util.getMillis()` 107653，107883 和 108053 截图仍为手持过渡，108567 已为 TeamBookScreen，标题断言为「共享地图」。[四帧实机图](tablet-lift.jpg)。副手火把、`setMainArm(LEFT)` 验证持握侧镜像；恢复 RIGHT 和英文后正常退出。仅 854×480 单人集成服、游戏内回调与截图，非物理鼠标、逐帧时长或多人验证。
+
+## 2026-12-23 · tablet-keys（快捷键收拢）
+
+NeoForge 1.21.1，JDK 21，`clean build verifyHotDebug` 通过，105 tests，0 失败或跳过。AutoJS 1.0.2 / Rhino 28641，`status` 进世界前 client、进入隔离世界 `tt-tablet-keys` 后 client 和 server。首条 client eval 均开启 `AutoJS.background(true)`，鼠标未抓取、GLFW 212993、静音、失焦不暂停。有效 eval 均 ok，无 isError 或异常 diagnostics。
+
+- client：过滤 `mc.options.keyMappings` 的 `key.tacticalteam.`，断言 7 项，回读 G、V、B、H、]、N、X。server 给无人机，客户端选中后通过 `keyboardHandler.keyPress` 依次触发 J、[、U、Z，无界面、无飞行，H 打开平板。无队点击 `hudMode` 三次，常显→精简→隐藏→常显；`bench` 打开整备并返回同一平板。
+- 建队后点击 `flight`，`DroneView.camera()` 回读实体 30，N 切换夜视，飞行 HUD 显示原版使用键召回。H 打开平板点击 Recall 后镜头为空，按钮 Cooldown，冷却后恢复放飞。切中文、编入两名女仆、V 建标、分配至 Mira，协作页显示等待确认；[四页截图](tablet-overview.jpg)。恢复英文并正常退出。未装载具，未测车内实际岗位、多人和专服。
+
+## 2026-12-23 · tablet-01（战术平板）
+
+NeoForge 1.21.1 / 21.1.234，Temurin 21，`clean build verifyHotDebug` 成功，105 项单测通过，含投影和三档比例测试。AutoJS 1.0.2，28641 独立 Rhino，单客户端集成服，新建隔离平坦世界 `tt-tablet-01`，未装载具。原窗口 854×480，[四页实机截图](tablet-overview.jpg)。
+
+- `status` 确认进世界前 client、之后双 side。`AutoJS.background(true)`，入世界前后、关界面和整备返回时检查 `isMouseGrabbed=false`、GLFW `212993`（NORMAL）、音量 0、`pauseOnLostFocus=false`。80 次调用含 2 次 status，78 次 eval 中 75 次成功（无 isError、ok=true，diagnostics 为空或后台提示）；3 次探针错误为未绑定 Java.loadClass、音量 set 参数不匹配、手持初始书时读取空界面，均已纠正重测。
+- server：`RecipeManager.byKey(...).value()` 的 `matches` 与 `assemble` 对 3×3 配方返回 true、`1 tacticalteam:tactical_tablet`。client：选中平板后 `mc.gameMode.useItem(mc.player, MAIN_HAND)` 返回 SUCCESS；无队显示建队，点击创建后重开直达地图。DOM `scale.click()` 三次断言 8→16→32→8。`keyboardHandler.keyPress` 触发 V 建立草方块点位，地图回读 `+◆1`、1/16；点分配后协作页出现 `草方块 · Yuki · 等待确认`，30 s。两名测试女仆中仅 Yuki 编入，另一名超距拒绝。
+- 主手无人机时 H 打开编成，设置页点击 `bench` 进入 DroneBench，`onClose()` 后回到同一个 TeamBookScreen 的设置页。`setSelected` 和 `reloadResourcePacks` 验证中英文切换，恢复 en_us。切旁观后地图显示只读且无 `cmd0`。正常 `mc.stop()`。未测多人、专服、载具岗位和全量分辨率；非物理鼠标操作。
+
 ## 2026-12-22 · drone-apricity（机载 HUD 与整备界面）
 
 NeoForge 21.1.234 / JDK 21，`clean build verifyHotDebug` 成功，103 项测试通过。AutoJS 1.0.2，28641 独立 Rhino，单客户端集成服新世界 `acceptance-flight-aui-01`，未装载具。进世界前后启用后台模式并核验鼠标与 GLFW NORMAL，原始 854×480 截图在 `acceptance-runs/drone-apricity/`。有效 eval 的 `isError=false, ok=true`，无异常诊断。
