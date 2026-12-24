@@ -1,5 +1,26 @@
 # Tactical Team AutoJS 实机验收记录
 
+## 2026-12-24 · tt-hud-outline-24（去除 HUD 文字底板）
+
+NeoForge 1.21.1，JDK 21，`clean build verifyHotDebug`，110 项测试通过。AutoJS 1.0.2 独立 Rhino，28641，`status` 确认 client / 集成服 server，854×480。入世界前后 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、失焦不暂停。首轮脚本直接引用 `Java.loadClass` 丢失接收者，改用函数调用后通过；下列检查 isError=false、ok=true，diagnostics 无异常。
+
+- client 建队后用 `TeamWire.state().merge` 临时注入名单、倒地、标记、观察及字幕样例，检查实际绘制，不代表多人同步测试。「保持队形」的 `getBoundingClientRect()` 仍为 (436,384.8)–(524,418)。
+- server `item replace` 给予无人机，client `KeyMapping.click` 触发使用键。飞行、隐藏、恢复、资源重载、召回时飞行文档数 1→0→1→1→0；重载后旧文档仍在使用，退出世界后小队及飞行文档均为 0。未覆盖锁敌及干扰告警。
+- `mc.setScreen(new CommandWheel())` 检查提示。修改资源后 `reloadResourcePacks()` 仍读到旧布局，重新构建并重启后 `#hint` 顶部/底部为 44/68，不再覆盖经验条。[实机图](hud-outline.jpg)依次为小队、轮盘上部、飞行。
+
+## 2026-12-23 · tt-hud-vanilla（平板不干预原版 HUD）
+
+NeoForge 1.21.1 / Temurin 21，`clean build verifyHotDebug` 通过，110 项单测无失败、错误或跳过。AutoJS 1.0.2 独立 Rhino，端口 28641，`status` 确认 client 和进入隔离世界后的 server；首条 client eval 均启用 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、不因失焦暂停。eval 均 ok，无 isError 或异常 diagnostics。
+
+server 用 `Comms.say` 发「保持队形」，client 在空手、主手平板平视、低头 19° 和 52° 读取 `#caption.getBoundingClientRect()`，四次均为 (436,384.8)–(524,418)，位于 960×540 设计视口下方居中。主手切入时原版物品名可短暂与字幕重叠。截图确认准星、生命值、饥饿值、快捷栏在读图和右键抬起时仍可见，随后进入共享地图。恢复英文并退出。单客户端 854×480，[实机图](tablet-hud.jpg)。
+
+## 2026-12-23 · tt-hud-focus（动态 HUD，以下原版图层淡出与字幕上移行为已撤回）
+
+NeoForge 1.21.1 / Temurin 21，`clean build verifyHotDebug` 成功，110 项单测，0 错误、失败或跳过。AutoJS 1.0.2 独立 Rhino 28641；`status` 确认 client、入世界后双 side，首条 client eval 均 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、不因失焦暂停。eval 均 ok，无 isError 或异常 diagnostics。单人隔离世界 `tt-hud-focus`，854×480，原 HUD 模式 full，未装载具。
+
+- server `item replace` 给平板，H 创建队伍后 `RosterActions.apply` 编入 Mira、Yuki。client `setXRot` 在 0°、19°、50°、0° 观察 `#points` 不透明度 1→0.54→0→1；常态名单为空，准星附近显示 `Mira · 7m`，移开后 `◇◇`。切物品和资源重载后恢复，平板窗口打开后小队文档数为 0。
+- server `setHealth(12)`、`Comms.say`，读图时顶部显示受伤和通信，字幕 opacity 1→0.63→0，3 秒后无残留。`hurt` 触发倒地，HUD 显示 20s 和救援进度，右键打开平板显示待救援 1，`Downed.revive` 后清除。玩家生命 4/20 时保留血条。恢复英文、生命值并正常退出。未验证多人、载具、其他分辨率或第三方 HUD。
+
 ## 2026-12-23 · tt-pitch-01（手持平板俯仰）
 
 NeoForge 1.21.1 / JDK 21，`clean build verifyHotDebug` 通过，108 tests，0 失败或跳过。AutoJS 1.0.2 独立 Rhino，端口 28641；`status` 确认 client 和入世界后的 server，首条 client eval 均 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、失焦不暂停。所有 eval 均 ok，无 isError 或异常 diagnostics。

@@ -4,6 +4,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TabletPoseTest {
+    @Test void readingFadesSquadMarkersBeforeTheTabletReachesTheCrosshair() {
+        assertEquals(1, TabletPose.markerOpacity(-90));
+        assertEquals(1, TabletPose.markerOpacity(10));
+        assertTrue(TabletPose.markerOpacity(18) > 0 && TabletPose.markerOpacity(18) < 1);
+        assertEquals(0, TabletPose.markerOpacity(27));
+        assertEquals(0, TabletPose.markerOpacity(90));
+        for (int p = -90; p < 90; p++) assertTrue(TabletPose.markerOpacity(p) >= TabletPose.markerOpacity(p + 1));
+    }
+
     @Test void pitchFollowsMapCurveAndStopsAtBothEnds() {
         for (int side : new int[]{-1, 0, 1}) {
             var up = pose(side, -90);

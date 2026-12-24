@@ -69,7 +69,7 @@ final class DroneBench extends ApricityScreen {
             if (canvas != next || !view.equals(last)) {
                 canvas = next;
                 last = view;
-                paint(new DroneCanvas(canvas), view);
+                paint(new DroneCanvas(canvas, false), view);
             }
         }
         super.render(g,mx,my,delta);

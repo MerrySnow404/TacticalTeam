@@ -68,7 +68,7 @@ final class DroneHud {
     }
 
     private void draw(float partial) {
-        a = new DroneCanvas(canvas);
+        a = new DroneCanvas(canvas, true);
         state = TeamWire.state();
         double aspect = (double)mc.getWindow().getWidth()/Math.max(1,mc.getWindow().getHeight());
         focal = Math.max(CY,CX/aspect) / Math.tan(Math.toRadians(DroneView.fov)/2);
@@ -113,7 +113,7 @@ final class DroneHud {
         controls();
         String warning = jam ? t("jammed")+"   "+(79+drone.alert())/20+" s" : drone.alert()>0 ? t("detected")+"   "+drone.alert()+"%" : sec<=15 ? t("low") : strength<.2 ? t("weak") : "";
         if (!warning.isEmpty()) {
-            a.rect(351,87,258,29,PANEL);
+            a.rect(351,116,258,2,LINE);
             a.mid(warning,CX,101,16,ORANGE);
             a.rect(351,116,258*(jam ? -drone.alert()/60.0 : drone.alert()==0 ? 1 : drone.alert()/100.0),2,ORANGE);
         }
@@ -138,19 +138,17 @@ final class DroneHud {
             a.rect(sign>0 ? x-width : x,CY+i*9,width,1,LINE);
         }
         a.mid(title,x,CY-83,13,WHITE);
-        a.rect(x-32,CY-13,64,26,PANEL);
-        a.path(WHITE,0,x-sign*38,CY,x-sign*32,CY-5,x-sign*32,CY+5);
+        a.path(CYAN,0,x-sign*38,CY,x-sign*32,CY-5,x-sign*32,CY+5);
         a.mid(value+(sign==1 ? " m" : " m/s"),x,CY,15,WHITE);
     }
 
     private static String key(KeyMapping key) { return key.getTranslatedKeyMessage().getString(); }
     private void hint(String binding,String action,int x,int y) {
         int width = Math.max(24, (int)Math.ceil(a.c.measureText(binding).width)+12);
-        a.rect(x,y-10,width,21,"#0c141baf");
         a.c.setLineWidth(1);
         a.c.setStrokeStyle(LINE);
         a.c.strokeRect(x,y-10,width,21);
-        a.mid(binding,x+width/2,y,13,WHITE);
+        a.mid(binding,x+width/2,y,13,CYAN);
         a.label(action,x+width+10,y,14,WHITE);
     }
 
@@ -223,8 +221,7 @@ final class DroneHud {
         }
         if (target != null) {
             a.path(LINE,1,521,270,544,250,573,250);
-            a.rect(573,226,186,62,"#131a1ec7");
-            a.rect(573,226,3,62,assigned ? CYAN : ORANGE);
+            a.rect(573,235,2,42,assigned ? CYAN : ORANGE);
             a.label(t("enemy"),588,243,14,ORANGE);
             a.right(Math.round(target.distanceTo(drone))+" m",745,243,14,WHITE);
             String name = target.getName().getString();

@@ -26,12 +26,37 @@ public final class SquadHud {
     private static long lastFeedbackSeq = -1L;
     private static long feedbackUntil;
     private static int retry;
+    private static final HudInjuries injuries = new HudInjuries();
+    private static boolean held;
+    private static long captionUntil;
+    private static int captionAlpha = -1;
 
     private SquadHud() {}
 
     @SubscribeEvent
     public static void beforeHud(RenderGuiEvent.Pre event) {
-        if (waypoints != null && !document.isDisposed()) waypoints.update(Minecraft.getInstance(), TeamWire.state());
+        if (waypoints == null || document.isDisposed()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.screen != null || mc.options.hideGui || TabletInHand.raising() || DroneView.camera() != null) {
+            remove();
+            return;
+        }
+        var state = TeamWire.state();
+        if (held != TabletInHand.visible()) {
+            held = TabletInHand.visible();
+            document.getElementById("hud").setClassName(hudStyle());
+        }
+        float remaining = captionUntil - mc.level.getGameTime() - event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        int alpha = Math.clamp(Math.round(remaining * 10), 0, 100);
+        if (alpha != captionAlpha) {
+            document.getElementById("caption").setInlineStyleProperty("opacity", Float.toString(alpha / 100f));
+            captionAlpha = alpha;
+        }
+        waypoints.update(mc, state);
+    }
+
+    private static String hudStyle() {
+        return HudOptions.SIDE.value()+" "+HudOptions.SIZE.value()+" "+HudOptions.MODE.value()+(held ? " reading" : "");
     }
 
     @SubscribeEvent
@@ -58,25 +83,29 @@ public final class SquadHud {
                 return;
             }
             previous = "";
+            held = false;
+            captionAlpha = -1;
         } else if (mc.player.tickCount % 5 != 0) return;
         if (document == null || document.isDisposed()) return;
         Element hud = document.getElementById("hud");
         if (hud == null) return;
-        String style = HudOptions.SIDE.value()+" "+HudOptions.SIZE.value()+" "+HudOptions.MODE.value();
+        String style = hudStyle();
         if (!style.equals(hud.getAttribute("class"))) hud.setClassName(style);
         boolean cn = mc.getLanguageManager().getSelected().startsWith("zh_");
         boolean compact = HudOptions.MODE.value().equals("compact");
-        HudRoster roster = HudRoster.from(state, mc.player.position(), compact, cn);
+        HudRoster roster = HudRoster.from(state, mc.player.position(), compact, cn, injuries.update(state));
         StringBuilder rows = new StringBuilder();
-        appendGroup(rows, roster.alerts(), "alerts", cn);
-        appendGroup(rows, roster.members(), "members", cn);
+        appendGroup(rows, roster.alerts(), "alerts");
+        appendGroup(rows, roster.members(), "members");
         if (!previous.contentEquals(rows)) {
             previous = rows.toString();
             document.getElementById("rows").setInnerHTML(previous);
         }
         updateText("notice", notice(mc, state, cn));
         var messages = state.getList("comm", Tag.TAG_COMPOUND);
-        String line = HudOptions.SUBTITLES.value().equals("on") && !messages.isEmpty() ? caption(messages.getCompound(0)) : "";
+        var message = messages.isEmpty() ? null : messages.getCompound(0);
+        captionUntil = message == null ? 0 : message.getLong("until") - (message.getInt("priority") < 3 ? 40 : 0);
+        String line = HudOptions.SUBTITLES.value().equals("on") && state.getLong("now") < captionUntil ? caption(message) : "";
         updateText("caption", line);
     }
 
@@ -87,12 +116,12 @@ public final class SquadHud {
         element.setInlineStyleProperty("display", text.isEmpty() ? "none" : "block");
     }
 
-    private static void appendGroup(StringBuilder html, List<HudRoster.Row> rows, String style, boolean cn) {
+    private static void appendGroup(StringBuilder html, List<HudRoster.Row> rows, String style) {
         if (rows.isEmpty()) return;
         html.append("<div class='").append(style).append("'>");
         int shown = Math.min(rows.size(), 6);
         for (HudRoster.Row row : rows.subList(0, shown)) {
-            String detail = row.detail().isEmpty() ? status(row.member(), cn) : row.detail();
+            String detail = row.detail().isEmpty() ? status(row.member()) : row.detail();
             html.append("<div class='member'><span class='name'>").append(escape(row.member().getString("name")))
                     .append("</span><span class='state'>").append(escape(detail)).append("</span></div>");
         }
@@ -100,7 +129,8 @@ public final class SquadHud {
         html.append("</div>");
     }
 
-    private static String status(CompoundTag member, boolean cn) {
+    static String status(CompoundTag member) {
+        boolean cn = Minecraft.getInstance().getLanguageManager().getSelected().startsWith("zh_");
         if (!member.getBoolean("online")) return I18n.get("tt.status.offline");
         if (!member.getString("duty").isEmpty()) return I18n.get("tt.crew." + member.getString("duty"));
         String status = member.getString("status");
@@ -167,6 +197,10 @@ public final class SquadHud {
         if (document != null && !document.isDisposed()) document.remove();
         waypoints = null;
         document = null;
+        held = false;
+        captionAlpha = -1;
+        captionUntil = 0;
+        injuries.reset();
     }
 
     @SubscribeEvent

@@ -18,7 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 
 @EventBusSubscriber(modid = TacticalTeamNeoForge121.MOD_ID, value = Dist.CLIENT)
@@ -65,13 +65,15 @@ public final class TabletInHand {
         dashboard = null;
     }
 
-    @SubscribeEvent public static void hideHud(RenderGuiLayerEvent.Pre event) {
-        if (raising() && "minecraft".equals(event.getName().getNamespace())) event.setCanceled(true);
-        if (event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.SELECTED_ITEM_NAME)) {
-            var mc = Minecraft.getInstance();
-            if (mc.player != null && mc.options.getCameraType().isFirstPerson()
-                    && mc.player.getMainHandItem().is(TacticalTeamNeoForge121.TABLET.get())) event.setCanceled(true);
-        }
+    private static boolean visible;
+    private static float markerOpacity = 1;
+
+    static boolean visible() { return visible; }
+    static float markerOpacity() { return markerOpacity; }
+
+    @SubscribeEvent public static void beginFrame(RenderFrameEvent.Pre event) {
+        visible = false;
+        markerOpacity = 1;
     }
 
     @SubscribeEvent public static void render(RenderHandEvent event) {
@@ -86,6 +88,8 @@ public final class TabletInHand {
         }
         event.setCanceled(true);
         if (mc.screen instanceof TeamBookScreen || (raising() && event.getHand() != raise.hand)) return;
+        visible = true;
+        markerOpacity = TabletPose.markerOpacity(event.getInterpolatedPitch());
         boolean both = (main ? player.getOffhandItem() : player.getMainHandItem()).isEmpty();
         int side = both ? 0 : main == (player.getMainArm() == HumanoidArm.RIGHT) ? 1 : -1;
         float lift = raising() ? TabletPose.lift(Util.getMillis() - raise.start) : 0;

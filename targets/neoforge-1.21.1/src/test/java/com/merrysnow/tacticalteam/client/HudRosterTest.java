@@ -33,16 +33,44 @@ class HudRosterTest {
     }
 
     private HudRoster compact() {
-        return HudRoster.from(state, new Vec3(100, 50, -200), true, true);
+        return HudRoster.from(state, new Vec3(100, 50, -200), true, true, java.util.Set.of());
     }
 
     @Test
-    void soloHasNoRosterUnlessDetailed() {
+    void routineMaidsDoNotOccupyTheHudButActiveCrewStillHasDetails() {
         add(maids, "one").putString("status", "hold");
-        add(maids, "two").putString("status", "follow");
+        var maid = add(maids, "two");
+        maid.putString("status", "follow");
         assertTrue(compact().alerts().isEmpty());
         assertTrue(compact().members().isEmpty());
-        assertEquals(2, HudRoster.from(state, Vec3.ZERO, false, true).members().size());
+        assertTrue(HudRoster.from(state, Vec3.ZERO, false, true, java.util.Set.of()).members().isEmpty());
+        maid.putString("duty", "armed");
+        assertEquals(1, HudRoster.from(state, Vec3.ZERO, false, true, java.util.Set.of()).members().size());
+    }
+
+    @Test
+    void damageIsTransientAndDoesNotReplayAfterRecoveryOrDimensionChange() {
+        var tracker = new HudInjuries();
+        var maid = add(maids, "one");
+        maid.putFloat("max", 20);
+        maid.putFloat("hp", 18);
+        assertTrue(tracker.update(state).isEmpty());
+        maid.putFloat("hp", 12);
+        assertEquals("受伤 · 12 HP", HudRoster.from(state, Vec3.ZERO, false, true, tracker.update(state)).alerts().getFirst().detail());
+        state.putLong("now", 159);
+        assertTrue(tracker.update(state).contains("one"));
+        state.putLong("now", 160);
+        assertTrue(tracker.update(state).isEmpty());
+        maid.putFloat("hp", 10);
+        assertTrue(tracker.update(state).contains("one"));
+        add(down, "one");
+        assertTrue(tracker.update(state).isEmpty());
+        down.clear();
+        maid.putBoolean("same", false);
+        assertTrue(tracker.update(state).isEmpty());
+        maid.putBoolean("same", true);
+        maid.putFloat("hp", 5);
+        assertTrue(tracker.update(state).isEmpty());
     }
 
     @Test

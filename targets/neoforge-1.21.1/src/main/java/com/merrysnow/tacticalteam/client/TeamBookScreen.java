@@ -206,7 +206,9 @@ public final class TeamBookScreen extends ApricityScreen {
             default -> "";
         });
         int down = rows("down").size();
-        d.getElementById("alert").setTextContent(inTeam && down > 0 ? t("待救援 ", "Down: ") + down : "");
+        long stuck = rows("maids").stream().filter(m -> m.getBoolean("same") && "stuck".equals(m.getString("status"))).count();
+        String alert = down > 0 ? t("待救援 ", "Down: ") + down : stuck > 0 ? t("受阻 ", "Stuck: ") + stuck : "";
+        d.getElementById("alert").setTextContent(inTeam ? alert : "");
         String scope = I18n.get("tt." + CommandWheel.scope);
         if (CommandWheel.selected != null) {
             scope = rows("maids").stream().filter(m -> m.getString("id").equals(CommandWheel.selected.toString()))
@@ -290,7 +292,11 @@ public final class TeamBookScreen extends ApricityScreen {
                 buttons += send(t("救援", "Revive")+" "+down.getInt("progress")*100/60+"%","rescue",id,"");
             }
             String name = (id.equals(state.getString("leader")) ? "★ " : "")+member.getString("name");
-            String hp = member.getBoolean("online") ? " · "+Math.round(member.getFloat("hp"))+" HP" : " · "+I18n.get("tt.status.offline");
+            String hp = member.getBoolean("online") ? " · " + Math.round(member.getFloat("hp")) + "/"
+                    + Math.round(member.getFloat("max")) + " HP" : " · " + I18n.get("tt.status.offline");
+            if (maid && member.getBoolean("online")) {
+                hp += " · " + I18n.get("tt." + member.getString("group")) + " · " + SquadHud.status(member);
+            }
             out.append(row(name+hp,buttons));
             String role = member.getString("crewRole");
             if (mine && !role.isEmpty()) {

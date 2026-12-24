@@ -16,6 +16,7 @@ final class WaypointHud {
     private final HashSet<Integer> occupied = new HashSet<>();
     private final HashSet<String> urgent = new HashSet<>();
     private int visible;
+    private int opacity = 100;
     private long lastRemaining;
 
     WaypointHud(Document document) {
@@ -37,7 +38,12 @@ final class WaypointHud {
             }
             lastRemaining = remaining;
         }
-        boolean enabled = HudOptions.MARKERS.value().equals("on");
+        int nextOpacity = Math.round(TabletInHand.markerOpacity() * 100);
+        if (opacity != nextOpacity) {
+            opacity = nextOpacity;
+            document.getElementById("points").setInlineStyleProperty("opacity", Float.toString(opacity / 100f));
+        }
+        boolean enabled = opacity > 0 && HudOptions.MARKERS.value().equals("on");
         if (enabled) {
             int capacity = state.getList("players", Tag.TAG_COMPOUND).size() + state.getList("maids", Tag.TAG_COMPOUND).size()
                     + state.getList("marks", Tag.TAG_COMPOUND).size();
@@ -65,6 +71,8 @@ final class WaypointHud {
         occupied.clear();
         urgent.clear();
         int count = 0;
+        int focusIndex = -1;
+        double closest = 52;
         for (Tag entry : state.getList("down", Tag.TAG_COMPOUND)) urgent.add(((CompoundTag)entry).getString("id"));
         for (String group : List.of("players", "maids", "marks")) {
             for (Tag entry : state.getList(group, Tag.TAG_COMPOUND)) {
@@ -80,21 +88,34 @@ final class WaypointHud {
                 double edge = Math.min((cx-42)/Math.max(.001,Math.abs(x)), (cy-56)/Math.max(.001,Math.abs(y)));
                 double scale = delta.z >= 0 ? edge : Math.min(edge, focal/-delta.z);
                 int px = cx+(int)(x*scale), py = cy+(int)(y*scale);
-                if (!occupied.add((py/24)*10000+px/76) && !down) continue;
+                boolean outside = scale == edge;
+                double aim = Math.hypot(px - cx, py - cy);
+                boolean focus = !mark && !down && !outside && aim <= closest;
+                if (!occupied.add((py/24)*10000+px/76) && !down && !focus && !mark) continue;
                 String glyph = down ? "+" : mark ? "◆" : "◇";
-                if (scale == edge) glyph = Math.abs(x)>Math.abs(y) ? (x>0 ? ">" : "<") : (y>0 ? "v" : "^");
-                show(count++, px, py, down ? "marker down" : mark ? "marker mark" : "marker", glyph+" "+distance+"m");
+                if (outside) glyph = Math.abs(x)>Math.abs(y) ? (x>0 ? ">" : "<") : (y>0 ? "v" : "^");
+                if (focus) {
+                    String name = point.getString("name");
+                    if (name.codePointCount(0, name.length()) > 8) name = name.substring(0, name.offsetByCodePoints(0, 8)) + "…";
+                    if (focusIndex == -1) focusIndex = count++;
+                    closest = aim;
+                    show(focusIndex, px, Math.min(cy - 26, py - 22), 164, "marker focus", name + " · " + distance + "m");
+                } else if (mark || down) {
+                    show(count++, px, py, 74, down ? "marker down" : "marker mark", glyph + " " + distance + "m");
+                } else {
+                    show(count++, px, py, 18, "marker dot", glyph);
+                }
             }
         }
         return count;
     }
 
-    private void show(int index, int x, int y, String style, String caption) {
+    private void show(int index, int x, int y, int width, String style, String caption) {
         if (index >= markers.size()) return;
         Element marker = markers.get(index);
         if (!style.equals(marker.getAttribute("class"))) marker.setClassName(style);
         if (!caption.equals(marker.getTextContent())) marker.setTextContent(caption);
-        String position = "left:"+(x-37)+"px;top:"+(y-10)+"px";
+        String position = "left:"+(x-width/2)+"px;top:"+(y-10)+"px";
         if (index >= visible || !position.equals(marker.getAttribute("style"))) marker.setAttribute("style", position);
     }
 }

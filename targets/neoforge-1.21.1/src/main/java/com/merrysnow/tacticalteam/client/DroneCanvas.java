@@ -10,7 +10,10 @@ final class DroneCanvas {
     static final int W = 960, H = 540;
     final CanvasRenderingContext2D c;
 
-    DroneCanvas(Canvas canvas) {
+    private final boolean outline;
+
+    DroneCanvas(Canvas canvas, boolean outline) {
+        this.outline = outline;
         c = canvas.getContext("2d");
         c.clearRect(0, 0, W, H);
         c.setTextBaseline("middle");
@@ -54,8 +57,14 @@ final class DroneCanvas {
     void text(String value, int x, int y, int size, String color, String align) {
         c.setFont((size >= 15 ? "bold " : "") + size + "px Microsoft YaHei");
         c.setTextAlign(align);
-        c.setFillStyle("#02070ba6");
-        c.fillText(value, x+1, y+1);
+        if (outline) {
+            c.setLineWidth(2);
+            c.setStrokeStyle("#07131de0");
+            c.strokeText(value, x, y);
+        } else {
+            c.setFillStyle("#02070ba6");
+            c.fillText(value, x+1, y+1);
+        }
         c.setFillStyle(color);
         c.fillText(value, x, y);
     }
