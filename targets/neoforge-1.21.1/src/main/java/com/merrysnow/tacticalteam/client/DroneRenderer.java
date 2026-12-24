@@ -17,12 +17,17 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 
 final class DroneRenderer extends EntityRenderer<ReconDrone> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("tacticalteam", "textures/entity/recon_drone.png");
+    static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("tacticalteam", "textures/entity/recon_drone.png");
     private final ModelPart body;
     private final ModelPart[] blades = new ModelPart[4];
 
     DroneRenderer(EntityRendererProvider.Context context) {
         super(context);
+        body = buildModel();
+        for (int i = 0; i < 4; i++) blades[i] = body.getChild("arm" + i).getChild("rotor");
+    }
+
+    static ModelPart buildModel() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
         root.addOrReplaceChild("shell", CubeListBuilder.create()
@@ -39,8 +44,7 @@ final class DroneRenderer extends EntityRenderer<ReconDrone> {
             arm.addOrReplaceChild("rotor", CubeListBuilder.create().texOffs(0, 24)
                     .addBox(-3, 0, -0.5F, 6, 0.3F, 1), PartPose.offset(0, 1.6F, 5.5F));
         }
-        body = LayerDefinition.create(mesh, 32, 32).bakeRoot();
-        for (int i = 0; i < 4; i++) blades[i] = body.getChild("arm" + i).getChild("rotor");
+        return LayerDefinition.create(mesh, 32, 32).bakeRoot();
     }
 
     @Override public void render(ReconDrone drone, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {

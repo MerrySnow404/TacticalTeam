@@ -1,5 +1,13 @@
 # Tactical Team AutoJS 实机验收记录
 
+## 2026-12-24 · tt-field-test-24（战术终端视觉改版）
+
+NeoForge 1.21.1，JDK 21，`clean build verifyHotDebug`，111 个测试通过。AutoJS 1.0.2，独立 Rhino，28641，`status` 确认 client 和集成服 server。单客户端 854×480，两次启动均开启 `AutoJS.background(true)`，入世界前后检查未抓取、GLFW NORMAL、静音且不因失焦暂停。以下 eval_js 结果 isError=false、ok=true，diagnostics 仅后台模式信息。[实机截图](field-ui.jpg)
+
+- server 在隔离平地世界生成两名女仆，`tame` 后命名 Mira、Yuki，用 `fill` 铺木板及水面；client `TeamWire.send` 建队、编入和分组。中文、英文卡片可见玩家与两个不同的实际模型，滚动裁剪正常。`Screen.mouseClicked` 脚本未触发页签，改用 Apricity `Element.click()` 检查控件事件，不代表系统鼠标测试。
+- client 轮盘模拟右扇区 `mouseMoved`，中央显示「守护」，人数 2。server 降低 Mira 生命并调用 `Comms.say`，client 回读「Mira / 晨星组」及「保持队形，准备出发。」。切换隐藏及恢复，小队文档 0→1，退出后 0。顶栏进入整备并返回，使用键放飞、召回，飞行文档 1→0，截取展开与折叠的操作提示。
+- 调整模型取景、设置页间距后重新构建并重启，选中 Mira，检查角色卡角标、手持物、HUD 预览。设置内容高 294.1，容器高 310；共享地图比例 8→16→32→8 m，实测地表与方向箭头可见。未验证多人同步、第三方特殊模型、干扰或热成像。
+
 ## 2026-12-24 · tt-hud-outline-24（去除 HUD 文字底板）
 
 NeoForge 1.21.1，JDK 21，`clean build verifyHotDebug`，110 项测试通过。AutoJS 1.0.2 独立 Rhino，28641，`status` 确认 client / 集成服 server，854×480。入世界前后 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、失焦不暂停。首轮脚本直接引用 `Java.loadClass` 丢失接收者，改用函数调用后通过；下列检查 isError=false、ok=true，diagnostics 无异常。

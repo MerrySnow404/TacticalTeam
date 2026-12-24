@@ -92,16 +92,30 @@ final class WaypointHud {
                 double aim = Math.hypot(px - cx, py - cy);
                 boolean focus = !mark && !down && !outside && aim <= closest;
                 if (!occupied.add((py/24)*10000+px/76) && !down && !focus && !mark) continue;
-                String glyph = down ? "+" : mark ? "◆" : "◇";
-                if (outside) glyph = Math.abs(x)>Math.abs(y) ? (x>0 ? ">" : "<") : (y>0 ? "v" : "^");
+                String kind = point.getString("kind");
+                String glyph = down ? "+" : !mark ? "◇" : switch (kind) {
+                    case "resource" -> "▣";
+                    case "partner" -> "◈";
+                    case "place" -> "⚑";
+                    default -> "▽";
+                };
+                if (outside) glyph = Math.abs(x)>Math.abs(y) ? (x>0 ? "▶" : "◀") : (y>0 ? "▼" : "▲");
                 if (focus) {
                     String name = point.getString("name");
                     if (name.codePointCount(0, name.length()) > 8) name = name.substring(0, name.offsetByCodePoints(0, 8)) + "…";
                     if (focusIndex == -1) focusIndex = count++;
                     closest = aim;
-                    show(focusIndex, px, Math.min(cy - 26, py - 22), 164, "marker focus", name + " · " + distance + "m");
+                    String hp = point.getFloat("max") > 0 && point.getFloat("hp") < point.getFloat("max")
+                            ? "  " + Math.round(point.getFloat("hp")) + " HP" : "";
+                    show(focusIndex, px, Math.min(cy - 26, py - 22), 196, "marker focus", name + " · " + distance + "m" + hp);
                 } else if (mark || down) {
-                    show(count++, px, py, 74, down ? "marker down" : "marker mark", glyph + " " + distance + "m");
+                    String style = down ? "down" : switch (kind) {
+                        case "resource" -> "resource";
+                        case "partner" -> "ally";
+                        case "entity" -> "enemy";
+                        default -> "mark";
+                    };
+                    show(count++, px, py, 74, "marker " + style, glyph + " " + distance + "m");
                 } else {
                     show(count++, px, py, 18, "marker dot", glyph);
                 }

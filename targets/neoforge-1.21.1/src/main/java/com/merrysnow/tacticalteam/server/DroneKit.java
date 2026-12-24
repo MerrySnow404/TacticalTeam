@@ -38,7 +38,7 @@ public record DroneKit(int bits) {
         return unlocked(Module.values()[command]) ? 0 : 3;
     }
 
-    DroneKit change(int command) {
+    public DroneKit change(int command) {
         if (cost(command) < 0) return this;
         if (command >= UPGRADE) return new DroneKit(bits + (1 << ((command - UPGRADE) * 2)));
         return new DroneKit((bits & 0xfffff) | (1 << (12 + command)) | (command << 20));

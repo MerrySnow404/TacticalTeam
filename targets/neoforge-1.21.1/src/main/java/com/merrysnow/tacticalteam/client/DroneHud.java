@@ -33,6 +33,9 @@ final class DroneHud {
     private CompoundTag state;
     private UUID focused;
     private boolean assigned;
+    private int tracked = -1;
+    private long acquired;
+    private final long opened = System.nanoTime();
 
     private DroneHud(Canvas canvas, ReconDrone drone) {
         this.canvas = canvas;
@@ -101,7 +104,15 @@ final class DroneHud {
         a.right(distance+" m",858,64,15,strength<.2 ? ORANGE : WHITE);
         gauge(68,"VEL",Math.round((float)drone.position().distanceTo(new Vec3(drone.xo,drone.yo,drone.zo))*20),-1);
         gauge(892,"ALT",(int)Math.round(drone.getY()-mc.player.getY()),1);
-        a.bracket(CX,CY,34,25,10,WHITE);
+        String tint = DroneView.mode == 1 ? "#99ffc0" : DroneView.mode == 2 ? "#ffbb7a" : CYAN;
+        int pitch = -Math.round(mc.gameRenderer.getMainCamera().getXRot());
+        for (int angle=-90;angle<=90;angle+=5) {
+            int y = CY+(pitch-angle)*5;
+            if (Math.abs(y-CY)>65) continue;
+            int w = angle==0 ? 36 : angle%10==0 ? 19 : 8;
+            for (int side=-1;side<=1;side+=2) a.path(angle==0 ? tint : LINE,1,CX+side*62,y,CX+side*(62+w),y);
+        }
+        a.bracket(CX,CY,34,25,10,tint);
         a.path(WHITE,1.5,458,270,471,270);
         a.path(WHITE,1.5,489,270,502,270);
         a.path(WHITE,1.5,480,278,480,287);
@@ -154,11 +165,16 @@ final class DroneHud {
 
     private void controls() {
         a.c.setFont("13px Microsoft YaHei");
-        hint(key(mc.options.keyUse),t("recall"),40,385);
-        hint(key(DroneView.VISION),t("sensor"),40,413);
-        hint(key(CommandWheel.MARK),t("mark"),40,441);
-        hint(t("wheel"),t("zoom"),40,469);
-        hint(key(mc.options.keyJump)+" / "+key(mc.options.keyShift),t("move"),40,497);
+        if (System.nanoTime()-opened < 8_000_000_000L || mc.options.keyPlayerList.isDown()) {
+            hint(key(mc.options.keyUse),t("recall"),40,385);
+            hint(key(DroneView.VISION),t("sensor"),40,413);
+            hint(key(CommandWheel.MARK),t("mark"),40,441);
+            hint(t("wheel"),t("zoom"),40,469);
+            hint(key(mc.options.keyJump)+" / "+key(mc.options.keyShift),t("move"),40,497);
+        } else {
+            hint(key(mc.options.keyUse),t("recall"),40,469);
+            hint(key(mc.options.keyPlayerList),mc.getLanguageManager().getSelected().startsWith("zh_") ? "按住查看操作" : "Hold for controls",40,497);
+        }
         int module = drone.kit().module().ordinal();
         a.icon(module,CX,450,GOLD);
         a.mid(t("slot."+module),CX,477,17,WHITE);
@@ -219,7 +235,14 @@ final class DroneHud {
                 }
             }
         }
-        if (target != null) {
+        if (target == null) tracked = -1;
+        else {
+            if (tracked != target.getId()) {
+                tracked = target.getId();
+                acquired = System.nanoTime();
+            }
+            int inset = (int)Math.max(0,14 - (System.nanoTime()-acquired)/10_000_000L);
+            a.bracket(CX,CY,45+inset,35+inset,9,assigned ? CYAN : ORANGE);
             a.path(LINE,1,521,270,544,250,573,250);
             a.rect(573,235,2,42,assigned ? CYAN : ORANGE);
             a.label(t("enemy"),588,243,14,ORANGE);
@@ -251,6 +274,16 @@ final class DroneHud {
             String color=terrain[index++];
             if (color!=null) a.rect(RX+dx*4-2,RY+dz*4-2,4,4,color);
         }
+        a.c.save();
+        a.c.translate(RX,RY);
+        for (int i=0;i<24;i++) {
+            a.rect(-.5,-74,1,i%6==0 ? 6 : 3,LINE);
+            a.c.rotate(Math.TAU/24);
+        }
+        a.c.rotate((drone.tickCount%100)*Math.TAU/100);
+        a.path("#91fbe831",0,0,0,0,-68,13,-66);
+        a.path("#91fbe88a",1,0,0,0,-68);
+        a.c.restore();
         a.ring(RX,RY,74,LINE,1.5);
         a.ring(RX,RY,34,"#eaf6fa58",1);
         a.rect(RX-66,RY,132,1,"#eaf6fa40");

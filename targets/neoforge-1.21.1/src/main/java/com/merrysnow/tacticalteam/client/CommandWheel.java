@@ -36,6 +36,8 @@ public final class CommandWheel extends ApricityScreen {
     private int lastStyle = -1;
     private int lastCount = -1;
     private boolean lastCooldown;
+    private long opened, selectedAt;
+    private int lastFrame = -1, lastGuard = -1;
 
     public CommandWheel() {
         super("screens/tacticalteam/command_wheel.html");
@@ -184,13 +186,20 @@ public final class CommandWheel extends ApricityScreen {
                 if (n > 0) style |= 8 << i;
             }
             boolean changed = dial != canvas || style != lastStyle;
-            if (changed) {
+            long now = System.nanoTime();
+            if (dial != canvas) opened = now;
+            if (changed) selectedAt = now;
+            int frame = (int)Math.min(9, (now-opened)/16_666_667L) * 10 + (int)Math.min(6, (now-selectedAt)/16_666_667L);
+            int guard = (int)Math.clamp(TeamWire.state().getLong("guardUntil") - minecraft.level.getGameTime(),0,10);
+            if (changed || frame != lastFrame || guard != lastGuard) {
                 dial = canvas;
                 lastStyle = style;
-                drawWheel(doc, style);
+                lastGuard = guard;
+                lastFrame = frame;
+                drawWheel(doc, style, frame / 10 / 9.0, frame % 10 / 6.0);
             }
             boolean cooling = index == 1 && guardCoolingDown();
-            if (changed || count != lastCount || cooling != lastCooldown) {
+            if (changed || count != lastCount || cooling != lastCooldown || (index>=0 && count==0 && minecraft.player.tickCount%5==0)) {
                 lastCount = count;
                 lastCooldown = cooling;
                 updateText(doc, count, cooling);
@@ -201,23 +210,40 @@ public final class CommandWheel extends ApricityScreen {
 
     private void updateText(Document doc, int count, boolean cooling) {
         boolean cancel = index < 0 || count == 0;
-        doc.getElementById("center").setTextContent(cancel ? "×" : "0"+(index+1));
+        doc.getElementById("center").setTextContent(index < 0 ? "—" : Component.translatable("tt."+ACTIONS[index]).getString());
+        doc.getElementById("count").setTextContent("×  " + count);
         doc.getElementById("scope").setTextContent(Component.translatable("tt."+scope).getString()+"  /  "+count);
         String hint = Component.translatable(cancel ? "tt.cancel" : "tt.confirm").getString();
-        if (cooling) {
-            boolean chinese = minecraft.getLanguageManager().getSelected().startsWith("zh_");
-            hint = chinese ? "守护切换冷却中" : "Guard is cooling down";
+        boolean chinese = minecraft.getLanguageManager().getSelected().startsWith("zh_");
+        if (cooling) hint = chinese ? "守护切换冷却中" : "Guard is cooling down";
+        else if (index >= 0 && count == 0) {
+            var data = TeamWire.state();
+            if (data.getLong("commandUntil") > data.getLong("now")) hint = chinese ? "指令冷却中" : "Command on cooldown";
+            else if (index == 0 && data.getLong("surveyUntil") > data.getLong("now")) hint = chinese ? "请先结束伴飞观察" : "End survey first";
+            else hint = chinese ? "当前无可指挥对象" : "No eligible units";
         }
         doc.getElementById("hint").setTextContent(hint);
     }
 
-    private void drawWheel(Document doc, int style) {
+    private void drawWheel(Document doc, int style, double open, double focus) {
         CanvasRenderingContext2D c = dial.getContext("2d");
         c.clearRect(0, 0, 400, 400);
         c.beginPath();
-        c.arc(200, 200, 44, 0, Math.TAU);
-        c.setFillStyle("#081119dc");
+        c.arc(200, 200, 47, 0, Math.TAU);
+        c.setFillStyle("#081722e8");
         c.fill();
+        c.setLineWidth(1.5);
+        c.setStrokeStyle("#9ee5ffba");
+        c.stroke();
+        c.save();
+        c.translate(200,200);
+        for (int tick=0; tick<96; tick++) {
+            c.setFillStyle(tick%12==0 ? "#ffcf68" : "#d3f5ffa8");
+            c.fillRect(-1,189,tick%12==0 ? 3 : 1,tick%12==0 ? 9 : 4);
+            if (tick%2==0) c.fillRect(0,51,1,3);
+            c.rotate(Math.TAU/96);
+        }
+        c.restore();
         for (int i = 0; i < ACTIONS.length; i++) {
             boolean enabled = (style & (8 << i)) != 0;
             boolean hot = i == index && enabled;
@@ -226,20 +252,31 @@ public final class CommandWheel extends ApricityScreen {
             label.setTextContent(Component.translatable("tt."+ACTIONS[i]).getString());
             double a = (i-1)*Math.PI/2;
             c.beginPath();
-            c.arc(200, 200, 176, a-.765, a+.765);
-            c.arc(200, 200, 50, a+.725, a-.725, true);
+            double radius = 171 - 24 * Math.pow(1-open,3) + (hot ? 8*focus : 0);
+            c.arc(200, 200, radius, a-.748, a+.748);
+            c.arc(200, 200, 58, a+.68, a-.68, true);
             c.closePath();
-            c.setFillStyle(hot ? "#ffc328" : enabled ? "#0a151fee" : "#11181fd9");
+            var gradient = c.createLinearGradient(200,200,200+radius*Math.cos(a),200+radius*Math.sin(a));
+            gradient.addColorStop(0,"#091b29f0");
+            gradient.addColorStop(1,hot ? "#b37205ef" : enabled ? "#14364cd9" : "#12212eb5");
+            c.setFillStyle(gradient);
             c.fill();
             c.beginPath();
-            c.arc(200, 200, 182, a-.765, a+.765);
-            c.setLineWidth(i == index ? 5 : 2);
-            c.setStrokeStyle(i == index ? (enabled ? "#ffcb40" : "#ff8058") : "#a1b7c6");
+            c.arc(200,200,radius+5,a-.748,a+.748);
+            c.setLineWidth(i == index ? 4 : 1.5);
+            c.setStrokeStyle(i == index ? (enabled ? "#ffcb40" : "#ff8058") : "#b6d9ea");
             c.stroke();
+            if (i==1 && lastGuard>0) {
+                c.beginPath();
+                c.arc(200,200,162,-.74,-.74+1.48*lastGuard/10);
+                c.setLineWidth(3);
+                c.setStrokeStyle("#ff8562");
+                c.stroke();
+            }
             c.save();
             c.translate(200+119*Math.cos(a), 184+119*Math.sin(a));
             c.setLineWidth(3);
-            c.setStrokeStyle(hot ? "#11181f" : enabled ? "#70cfff" : "#98a4b0");
+            c.setStrokeStyle(hot ? "#ffda75" : enabled ? "#91e3ff" : "#9fbbcb");
             switch (i) {
                 case 0 -> { line(c,-14,0,0,-12,14,0); line(c,-14,11,0,-1,14,11); }
                 case 1 -> line(c,0,-14,14,-9,11,6,0,15,-11,6,-14,-9,0,-14);

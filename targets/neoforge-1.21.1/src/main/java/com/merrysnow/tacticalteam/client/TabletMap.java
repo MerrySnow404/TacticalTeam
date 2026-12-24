@@ -4,7 +4,12 @@ import net.minecraft.nbt.CompoundTag;
 
 record TabletMap(int grid) {
     static final int WIDTH = 488, HEIGHT = 238;
-    record Pin(int x, int z, boolean edge) {}
+    record Pin(int x, int z, boolean edge) {
+        String direction() {
+            if (x <= 14 || x >= WIDTH - 14) return x < WIDTH / 2 ? "◀" : "▶";
+            return z < HEIGHT / 2 ? "▲" : "▼";
+        }
+    }
 
     TabletMap next() {
         return new TabletMap(grid == 32 ? 8 : grid * 2);

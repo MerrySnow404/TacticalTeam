@@ -49,7 +49,7 @@ public final class SquadHud {
         float remaining = captionUntil - mc.level.getGameTime() - event.getPartialTick().getGameTimeDeltaPartialTick(false);
         int alpha = Math.clamp(Math.round(remaining * 10), 0, 100);
         if (alpha != captionAlpha) {
-            document.getElementById("caption").setInlineStyleProperty("opacity", Float.toString(alpha / 100f));
+            document.getElementById("subtitles").setInlineStyleProperty("opacity", Float.toString(alpha / 100f));
             captionAlpha = alpha;
         }
         waypoints.update(mc, state);
@@ -107,6 +107,23 @@ public final class SquadHud {
         captionUntil = message == null ? 0 : message.getLong("until") - (message.getInt("priority") < 3 ? 40 : 0);
         String line = HudOptions.SUBTITLES.value().equals("on") && state.getLong("now") < captionUntil ? caption(message) : "";
         updateText("caption", line);
+        String sender = line.isEmpty() ? "" : callsign(state, message);
+        updateText("sender", sender);
+        if (!line.isEmpty()) updateText("wave", (mc.player.tickCount/5)%2==0 ? "▂▅▇▃▆▂" : "▅▂▄▇▃▅");
+        Element radio = document.getElementById("radio");
+        String styleRadio = line.isEmpty() ? "quiet" : message.getInt("priority") >= 3 ? "urgent" : "live";
+        if (!styleRadio.equals(radio.getAttribute("class"))) radio.setClassName(styleRadio);
+    }
+
+    static String callsign(CompoundTag state, CompoundTag message) {
+        String id = message.getString("actor");
+        for (String key : List.of("players", "maids")) for (Tag item : state.getList(key, Tag.TAG_COMPOUND)) {
+            var unit = (CompoundTag)item;
+            if (id.isEmpty() || !id.equals(unit.getString("id"))) continue;
+            String group = unit.getString("group");
+            return unit.getString("name") + (group.isEmpty() ? "" : "  /  " + I18n.get("tt."+group));
+        }
+        return "SQUAD  /  COMMS";
     }
 
     private static void updateText(String id, String text) {
@@ -120,10 +137,20 @@ public final class SquadHud {
         if (rows.isEmpty()) return;
         html.append("<div class='").append(style).append("'>");
         int shown = Math.min(rows.size(), 6);
+        boolean expanded = style.equals("members") && HudOptions.MODE.value().equals("full");
+        int index = 0;
         for (HudRoster.Row row : rows.subList(0, shown)) {
-            String detail = row.detail().isEmpty() ? status(row.member()) : row.detail();
-            html.append("<div class='member'><span class='name'>").append(escape(row.member().getString("name")))
+            var unit = row.member();
+            String detail = row.detail().isEmpty() ? status(unit) : row.detail();
+            html.append("<div class='member'>");
+            if (expanded) html.append("<span class='number'>0").append(++index).append("</span>");
+            html.append("<span class='name'>").append(escape(unit.getString("name")))
                     .append("</span><span class='state'>").append(escape(detail)).append("</span></div>");
+            if (expanded && unit.getFloat("max")>0) {
+                int n = TabletVisuals.segments(unit.getFloat("hp"),unit.getFloat("max"));
+                html.append("<div class='meter'>").append((n<=3 ? "<div class='low'></div>" : "<div class='on'></div>").repeat(n))
+                        .append("<div></div>".repeat(10-n)).append("</div>");
+            }
         }
         if (rows.size() > shown) html.append("<div class='member'>+ ").append(rows.size() - shown).append("</div>");
         html.append("</div>");

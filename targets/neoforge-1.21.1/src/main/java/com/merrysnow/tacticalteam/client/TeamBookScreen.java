@@ -22,6 +22,7 @@ public final class TeamBookScreen extends ApricityScreen {
     private boolean dirty = true;
     private TabletMap map = new TabletMap(8);
     private String lastChart = "";
+    private final TabletVisuals visuals = new TabletVisuals();
 
     static TeamBookScreen fieldMap() {
         TeamBookScreen book = new TeamBookScreen("screens/tacticalteam/team_book.html");
@@ -133,6 +134,10 @@ public final class TeamBookScreen extends ApricityScreen {
             }
         }
         super.render(g,x,y,partial);
+        if (doc != null && !doc.isDisposed() && panel != null && state != null && minecraft.player != null) {
+            if (page == 0 && !state.getString("team").isEmpty()) visuals.portraits(g, doc, panel, minecraft);
+            if (page == 1 && !state.getString("team").isEmpty()) visuals.terrain(doc, map, minecraft);
+        }
     }
 
     private List<CompoundTag> rows(String key) {
@@ -185,9 +190,11 @@ public final class TeamBookScreen extends ApricityScreen {
             page = 0;
         }
         boolean field = inTeam && page == 1;
-        d.getElementById("side").setAttribute("class", field ? "hidden" : "");
+        boolean deck = inTeam && page == 0;
+        d.getElementById("side").setAttribute("class", field || deck ? "hidden" : "");
         d.getElementById("field").setAttribute("class", field ? "" : "hidden");
-        panel.setAttribute("class", field ? "panel waypoints" : "panel");
+        panel.setAttribute("class", field ? "panel waypoints" : deck ? "panel deck" : page == 3 ? "panel settings" : "panel");
+        if (!field && !deck) visuals.instrument(d, state, page);
         d.getElementById("brand").setTextContent(I18n.get("item.tacticalteam.tactical_tablet"));
         d.getElementById("hudMode").setTextContent("HUD  /  " + I18n.get("tt.hud.value." + HudOptions.MODE.value()));
         boolean bench = flight == FlightAction.LAUNCH || flight == FlightAction.COOLDOWN;
@@ -275,7 +282,10 @@ public final class TeamBookScreen extends ApricityScreen {
 
     private String roster() {
         String self = state.getString("self");
-        StringBuilder out = new StringBuilder(label(t("成员与伙伴", "Members and companions")));
+        StringBuilder out = new StringBuilder(label(t("成员与伙伴", "Members and companions") + "   /   "
+                + formation(state.getString("formation")) + "   ·   " + I18n.get("tt."+CommandWheel.scope)));
+        out.append("<div class='cards'>");
+        int number = 0;
         for (String key : List.of("players", "maids")) for (CompoundTag member : rows(key)) {
             String id = member.getString("id");
             boolean maid = key.equals("maids"), mine = self.equals(member.getString("owner"));
@@ -292,30 +302,43 @@ public final class TeamBookScreen extends ApricityScreen {
                 buttons += send(t("救援", "Revive")+" "+down.getInt("progress")*100/60+"%","rescue",id,"");
             }
             String name = (id.equals(state.getString("leader")) ? "★ " : "")+member.getString("name");
-            String hp = member.getBoolean("online") ? " · " + Math.round(member.getFloat("hp")) + "/"
-                    + Math.round(member.getFloat("max")) + " HP" : " · " + I18n.get("tt.status.offline");
-            if (maid && member.getBoolean("online")) {
-                hp += " · " + I18n.get("tt." + member.getString("group")) + " · " + SquadHud.status(member);
-            }
-            out.append(row(name+hp,buttons));
+            boolean selected = id.equals(String.valueOf(CommandWheel.selected));
+            boolean down = rows("down").stream().anyMatch(m -> id.equals(m.getString("id")));
+            String group = maid ? I18n.get("tt." + member.getString("group")) : t("玩家", "PLAYER");
+            String color = !maid ? "lead" : "dusk".equals(member.getString("group")) ? "dusk" : "dawn";
+            String status = down ? t("待救援", "Down") : SquadHud.status(member);
+            out.append("<div class='card ").append(color).append(selected ? " chosen" : "").append("'>")
+                    .append("<div class='portrait' data-unit='").append(safe(id)).append("'>")
+                    .append("<div class='target'></div><div class='scan'></div><div class='track'></div>")
+                    .append("<div class='serialNo'>").append(++number < 10 ? "0" : "").append(number).append("</div>")
+                    .append("<div class='unit'>").append(maid ? "MAID" : "CMD").append("</div>")
+                    .append("<div class='group'>").append(safe(group)).append("</div>");
+            if (selected) out.append("<div class='corner tl'></div><div class='corner br'></div>");
+            out.append("</div><div class='bio'><span class='name'>").append(safe(name))
+                    .append("</span><span class='").append(down ? "lost" : "hint").append("'>").append(safe(status))
+                    .append("</span></div><div class='vitals'>").append(TabletVisuals.health(member, down)).append("</div>")
+                    .append("<div class='commands'>").append(buttons);
             String role = member.getString("crewRole");
             if (mine && !role.isEmpty()) {
                 String next = switch (role) { case "passenger" -> "gunner"; case "gunner" -> "auto"; default -> "passenger"; };
-                out.append(row(t("岗位偏好", "Crew preference"), send(I18n.get("tt.crew." + role) + " → "
-                        + I18n.get("tt.crew." + next), "crew_role", id, next)));
+                out.append(send(t("岗位 ", "Crew ")+I18n.get("tt.crew." + role) + " → "
+                        + I18n.get("tt.crew." + next), "crew_role", id, next));
             }
             if (maid && (mine || leader()) && ("go".equals(member.getString("order"))
                     || "regroup".equals(member.getString("order")))) {
-                out.append(row(name, send(t("取消移动", "Cancel movement"), "cancel_move", id, "one")));
+                out.append(send(t("取消移动", "Cancel movement"), "cancel_move", id, "one"));
             }
+            out.append("</div></div>");
         }
+        out.append("</div>");
         long owned = rows("maids").stream().filter(m -> self.equals(m.getString("owner"))).count();
         out.append(label(t("我的编成", "My companions")+"  "+owned+" / 3"));
         if (owned >= 3) {
             out.append(row(t("每人最多编入 3 名女仆，替换前请先解绑一名。", "Limit: 3 companions per player. Unbind one to make room."),""));
         } else {
             for (CompoundTag m : rows("nearby")) out.append(row(m.getString("name"), send(t("编入", "Bind"),"bind",m.getString("id"),"")));
-            if (rows("nearby").isEmpty()) out.append(row(t("8 格内暂无可编入的女仆", "No eligible companions within 8 blocks"),""));
+            if (rows("nearby").isEmpty()) out.append("<div class='openSlot'><span class='accent'>+ ")
+                    .append(3-owned).append("</span>").append(t("8 格内暂无可编入的女仆", "No eligible companions within 8 blocks")).append("</div>");
         }
         for (CompoundTag p : rows("candidates")) out.append(row(p.getString("name"),send(t("邀请", "Invite"),"invite",p.getString("id"),"")));
         out.append("<div class='tools'>").append(leader() ? cmd(t("解散小队", "Disband"),"disband") : cmd(t("离队", "Leave"),"leave"));
@@ -324,16 +347,11 @@ public final class TeamBookScreen extends ApricityScreen {
     }
 
     private void plot(Document doc) {
-        doc.getElementById("bearing").setTextContent(t("北 ↑    + 自己     ◆ 队员     数字 标记", "N ↑    + You     ◆ Team     01–16 Pins"));
+        doc.getElementById("bearing").setTextContent(t("北 ↑    ▲ 自己     ◇ 队员     数字 标记", "N ↑    ▲ You     ◇ Team     01–16 Pins"));
         doc.getElementById("scale").setTextContent(map.grid() + t(" m / 格  ↻", " m / grid  ↻"));
         doc.getElementById("legend").setTextContent(t("边框标记仅示方向   /   点击右上角切换比例", "Edge pins show direction only   /   Click scale to zoom"));
         StringBuilder out = new StringBuilder();
-        for (int x = TabletMap.WIDTH / 2 % 40; x < TabletMap.WIDTH; x += 40)
-            out.append("<div class='grid' style='left:").append(x).append("px;top:0;width:1px;height:238px'></div>");
-        for (int z = TabletMap.HEIGHT / 2 % 40; z < TabletMap.HEIGHT; z += 40)
-            out.append("<div class='grid' style='top:").append(z).append("px;left:0;height:1px;width:488px'></div>");
         var player = minecraft.player;
-        out.append("<div class='pin origin' style='left:234px;top:109px'>+</div>");
         for (String group : List.of("players", "maids", "marks")) {
             int index = 0;
             for (CompoundTag item : rows(group)) {
@@ -345,14 +363,14 @@ public final class TeamBookScreen extends ApricityScreen {
                 boolean down = "down".equals(item.getString("kind")) || (!mark && rows("down").stream()
                         .anyMatch(d -> d.getString("id").equals(item.getString("id"))));
                 out.append("<div class='pin").append(mark ? " point" : "").append(pin.edge() ? " edge" : "")
-                        .append(down ? " casualty" : "").append("' style='left:").append(pin.x() - 12)
-                        .append("px;top:").append(pin.z() - 10).append("px'>")
-                        .append(mark ? Integer.toString(index) : down ? "+" : "◆").append("</div>");
+                        .append(down ? " casualty" : "resource".equals(item.getString("kind")) ? " resource" : "")
+                        .append("' style='left:").append(pin.x() - 12).append("px;top:").append(pin.z() - 10).append("px'>")
+                        .append(pin.edge() ? pin.direction() : down ? "+" : mark ? Integer.toString(index) : "◇").append("</div>");
             }
         }
         String html = out.toString();
         if (!html.equals(lastChart)) {
-            doc.getElementById("chart").setInnerHTML(html);
+            doc.getElementById("pins").setInnerHTML(html);
             lastChart = html;
         }
     }
@@ -465,7 +483,12 @@ public final class TeamBookScreen extends ApricityScreen {
                         ready ? "unready" : "ready", s.getString("id"), session);
             }
             if (leader() || s.getBoolean("mine")) controls += send(t("取消", "Cancel"),"cancel",s.getString("id"),session);
-            out.append(row(name+" · "+status, controls));
+            String signalStyle = switch (s.getString("status")) {
+                case "ready" -> "ready";
+                case "lost" -> "lost";
+                default -> "accent";
+            };
+            out.append(row(name, "<span class='"+signalStyle+"'>"+safe(status)+"</span>"+controls));
         }
         long cooldown = state.getLong("syncUntil") - state.getLong("now");
         out.append("<div class='tools'>");
@@ -481,7 +504,8 @@ public final class TeamBookScreen extends ApricityScreen {
         out.append("</div>").append(label(t("小队支援", "Support")));
         for (CompoundTag s : rows("support")) out.append(supportRow(s));
         out.append(label(t("通信", "Comms")));
-        for (CompoundTag c : rows("comm")) out.append(row(SquadHud.caption(c),""));
+        for (CompoundTag c : rows("comm")) out.append(row(SquadHud.caption(c),
+                "<span class='hint'>" + safe(SquadHud.callsign(state,c)) + "</span>"));
         return out.toString();
     }
 
@@ -519,9 +543,15 @@ public final class TeamBookScreen extends ApricityScreen {
     private String settings() {
         if (readOnly()) return label(feedback("spectator"));
         StringBuilder out = new StringBuilder(label(t("指令范围", "Command scope"))).append("<div class='tools'>");
-        for (String key : List.of("all","dawn","dusk")) out.append(scope(key,"",I18n.get("tt."+key)));
-        out.append("</div>").append(label(t("队伍阵型", "Formation"))).append("<div class='tools'>");
-        if (leader()) for (String key : List.of("fan","row","column")) out.append(send(formation(key),"formation","",key));
+        for (String key : List.of("all","dawn","dusk")) {
+            long members = rows("maids").stream().filter(m -> "all".equals(key) || key.equals(m.getString("group"))).count();
+            out.append(scope(key,"",I18n.get("tt."+key)+"  /  "+members));
+        }
+        out.append("</div>").append(label(t("队伍阵型", "Formation"))).append("<div class='tools schemes'>");
+        if (leader()) for (String key : List.of("fan","row","column")) {
+            String icon = switch (key) { case "fan" -> "◢ ▲ ◣"; case "row" -> "◆ ▲ ◆"; default -> "▲ ┊ ◆"; };
+            out.append(send(icon+"    "+formation(key),"formation","",key));
+        }
         else out.append(t("仅队长可更改阵型", "Only the leader can change formation"));
         out.append("</div>").append(label(t("小队面板", "Squad HUD"))).append("<div class='tools options'>");
         for (HudOptions option : HudOptions.values()) {
@@ -534,7 +564,13 @@ public final class TeamBookScreen extends ApricityScreen {
                 case SUBTITLES -> t("字幕", "Captions");
                 case TONE -> t("语气", "Tone");
             };
-            out.append(button(name+": "+I18n.get("tt.hud.value."+key), "", () -> { option.next(); dirty = true; }));
+            String prefix = switch (key) {
+                case "on" -> "● ━  "; case "off" -> "━ ○  ";
+                case "small" -> "▮▯▯  "; case "normal" -> "▮▮▯  "; case "large" -> "▮▮▮  ";
+                case "left" -> "◀  "; case "right" -> "▶  "; default -> "◇  ";
+            };
+            String style = "on".equals(key) ? "enabled" : "off".equals(key) ? "disabled" : "";
+            out.append(button(prefix+name+"   /   "+I18n.get("tt.hud.value."+key), style, () -> { option.next(); dirty = true; }));
         }
         return out.append("</div>").toString();
     }

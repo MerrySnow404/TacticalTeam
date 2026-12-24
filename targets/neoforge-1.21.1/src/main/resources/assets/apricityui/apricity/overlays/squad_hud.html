@@ -27,10 +27,24 @@ body { margin:0; background:transparent; color:#f5f9fc; font-weight:bold; text-s
 #readout { display:block; width:236px; padding-top:7px; text-align:center; line-height:16px }
 .marker { position:absolute; width:74px; height:20px; padding-top:3px; text-align:center; font-size:14px; color:#92e0ff }
 .dot { width:18px; height:18px; padding-top:0; font-size:15px; color:#62d4ff }
-.focus { width:164px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.focus { width:196px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-left:2px solid #7ddaff; border-right:2px solid #7ddaff }
+@keyframes rescue { 0% { opacity:1 } 50% { opacity:0.72 } 100% { opacity:1 } }
+.down,.alerts .state { animation:rescue 1.6s infinite }
 .mark { color:#ffcf48 } .down { color:#ff9980; text-stroke:1px #501509 }
+.number { color:#92e0ff; font-size:12px }
+.meter { display:flex; gap:2px; margin:0 0 5px 2.5em }
+.meter div { width:1.1em; height:3px; background:#aacde65e }
+.meter .on { background:#71ddf5 }
+.meter .low { background:#ff8864 }
+#radio { position:absolute; bottom:100%; left:0; width:640px; display:flex; justify-content:center; align-items:center; gap:8px; color:#98e7ff; font-size:13px }
+#radio.quiet { display:none }
+#radio.urgent { color:#ff9a7a }
+#sender { max-width:440px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.wave { font-size:12px }
+.resource { color:#78f3c5 }
+.enemy { color:#ffb17a }
 </style></head><body>
 <div id="points"></div><div id="survey" style="display:none"><span id="readout"></span><div id="timer"></div></div>
 <section id="hud" class="left"><div id="rows"></div><div id="notice" style="display:none"></div></section>
-<div id="subtitles"><div id="caption" style="display:none"></div></div>
+<div id="subtitles"><div id="radio" class="quiet"><span class="wave" id="wave"></span><span id="sender"></span></div><div id="caption" style="display:none"></div></div>
 </body></html>

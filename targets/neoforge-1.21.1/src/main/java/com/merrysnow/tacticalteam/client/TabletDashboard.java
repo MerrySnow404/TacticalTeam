@@ -83,12 +83,15 @@ final class TabletDashboard implements AutoCloseable {
         texture.upload();
     }
 
-    private void sample() {
+    private void sample() { sampleTerrain(level, terrain, originX + .5, originZ + .5, 1); }
+
+    static void sampleTerrain(ClientLevel level, BufferedImage terrain, double cx, double cz, double step) {
         var pos = new BlockPos.MutableBlockPos();
-        for (int u = 0; u < 81; u++) {
+        for (int u = 0; u < terrain.getWidth(); u++) {
             int last = Integer.MIN_VALUE;
-            for (int v = 0; v < 61; v++) {
-                int x = originX + u - 40, z = originZ + v - 30;
+            int x = (int)Math.floor(cx + (u + .5 - terrain.getWidth() * .5) * step);
+            for (int v = 0; v < terrain.getHeight(); v++) {
+                int z = (int)Math.floor(cz + (v + .5 - terrain.getHeight() * .5) * step);
                 int color = 0x14202b;
                 if (level.hasChunk(x >> 4, z >> 4)) {
                     int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
@@ -194,10 +197,11 @@ final class TabletDashboard implements AutoCloseable {
 
     private static void member(Graphics2D g, int index, String name, float hp, float max, boolean down) {
         int y = 60 + index * 49;
-        g.setColor(DARK);
-        g.fillRect(370, y, 236, 46);
-        g.setClip(375, y, 155, 35);
-        text(g, name, 378, y + 26, 22, WHITE);
+        g.setColor(new Color(0xc5102431, true));
+        g.fillPolygon(new int[]{370,595,606,606,370}, new int[]{y,y,y+11,y+46,y+46},5);
+        text(g, "0" + (index + 1), 378, y + 24, 15, down ? RED : DIM);
+        g.setClip(406, y, 131, 35);
+        text(g, name, 407, y + 26, 21, WHITE);
         g.setClip(null);
         Color ink = down || hp < max * .3 ? RED : BLUE;
         text(g, down ? "+" : max > 0 ? Integer.toString(Math.round(hp)) : "OFF", 542, y + 26, 21, max > 0 ? ink : DIM);
@@ -205,6 +209,8 @@ final class TabletDashboard implements AutoCloseable {
         g.fillRect(378, y + 33, 218, 6);
         g.setColor(ink);
         if (max > 0 && !down) g.fillRect(378, y + 33, Math.round(218 * Math.clamp(hp / max, 0, 1)), 6);
+        g.setColor(DARK);
+        for (int i = 1; i < 10; i++) g.fillRect(376 + i * 22, y + 33, 2, 6);
     }
 
     private static void text(Graphics2D g, String label, int x, int y, int size, Color color) {

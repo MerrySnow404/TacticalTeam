@@ -19,6 +19,7 @@ final class DroneBench extends ApricityScreen {
     private record View(DroneKit kit, int xp, boolean creative, int hover, int selection, net.minecraft.locale.Language language) {}
 
     private final TeamBookScreen tablet;
+    private final net.minecraft.client.model.geom.ModelPart model = DroneRenderer.buildModel();
 
     DroneBench(TeamBookScreen tablet) {
         super("screens/tacticalteam/drone_bench.html");
@@ -73,6 +74,21 @@ final class DroneBench extends ApricityScreen {
             }
         }
         super.render(g,mx,my,delta);
+        if (doc == null || doc.isDisposed() || p == null || canvas == null) return;
+        var origin = doc.documentToGuiPosition(new Position(480,263));
+        var edge = doc.documentToGuiPosition(new Position(680,263));
+        float scale = (float)(edge.x-origin.x);
+        var pose = g.pose();
+        pose.pushPose();
+        try {
+            pose.translate(origin.x, origin.y, 120);
+            pose.scale(scale,-scale,scale);
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(35));
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(22 + 8*(float)Math.sin((p.tickCount+delta)*.04)));
+            var buffer = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(DroneRenderer.TEXTURE));
+            model.render(pose,buffer,0xf000f0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+            g.flush();
+        } finally { pose.popPose(); }
     }
 
     private static void paint(DroneCanvas a, View view) {
@@ -87,13 +103,18 @@ final class DroneBench extends ApricityScreen {
         a.label(t("payload"),LEFT,102,15,WHITE);
         a.label(t("upgrade"),RIGHT,102,15,WHITE);
         a.mid("R Q    /    0 4",480,147,14,MUTED);
-        schematic(a);
+        int detail = view.hover() >= 0 ? view.hover() : view.selection() >= 0 ? view.selection() : kit.module().ordinal();
+        schematic(a, detail);
         a.mid(t("slot." + kit.module().ordinal()),480,385,18,GOLD);
         for (int row=0; row<6; row++) {
             option(a, view, LEFT, TOP+row*STEP, row);
             option(a, view, RIGHT, TOP+row*STEP, DroneKit.UPGRADE + row);
         }
-        int detail = view.hover() >= 0 ? view.hover() : view.selection() >= 0 ? view.selection() : kit.module().ordinal();
+        if (detail >= DroneKit.UPGRADE) {
+            String text = stat(kit,detail);
+            if (kit.cost(detail) >= 0) text += "   →   " + stat(kit.change(detail),detail);
+            a.mid(text,480,410,15,CYAN);
+        }
         a.rect(42,434,876,1,"#a9b9bc66");
         a.label(t("hint."+detail),42,455,15,WHITE);
         a.label(t("spec",kit.range(),kit.duration()/20,Math.round(kit.speed()*20),1 << kit.zoomSteps()),42,488,16,GOLD);
@@ -119,7 +140,18 @@ final class DroneBench extends ApricityScreen {
         a.right(price,x+WIDTH-14,y+22,14,!view.creative() && cost>view.xp() ? "#ff8864" : active ? GOLD : MUTED);
     }
 
-    private static void schematic(DroneCanvas a) {
+    private static String stat(DroneKit kit, int command) {
+        return switch (DroneKit.Skill.values()[command - DroneKit.UPGRADE]) {
+            case RANGE -> kit.range()+" m";
+            case BATTERY -> kit.duration()/20+" s";
+            case SPEED -> Math.round(kit.speed()*200)/10.0+" m/s";
+            case STEALTH -> Integer.toString(kit.noise());
+            case OPTICS -> (1<<kit.zoomSteps())+"×  /  "+kit.scanRange()+" m";
+            case RECOVERY -> kit.cooldown(100)+"%";
+        };
+    }
+
+    private static void schematic(DroneCanvas a, int detail) {
         a.c.save();
         a.c.translate(480,266);
         a.ring(0,0,102,"#a8cbd62b",1);
@@ -127,23 +159,13 @@ final class DroneBench extends ApricityScreen {
             a.path("#b8d5dd88",1,0,105,0,i%6==0 ? 113 : 108);
             a.c.rotate(Math.TAU/48);
         }
-        for (int i=0; i<4; i++) {
-            a.path("#8a9ca2",10,0,0,61,61);
-            a.path("#253540",6,0,0,61,61);
-            a.ring(61,61,36,"#11202bf0",0);
-            a.ring(61,61,36,"#b1c7cf",1.2);
-            a.ring(61,61,32,"#627681",1);
-            a.path("#b1c2c9",0,34,75,38,67,61,59,88,47,84,55,61,63);
-            a.ring(61,61,8,"#0a171e",0);
-            a.ring(61,61,4,i<2 ? GOLD : CYAN,0);
-            a.c.rotate(Math.PI/2);
-        }
-        a.path("#d7e3e5",0,-24,-26,-15,-39,15,-39,24,-26,19,28,10,38,-10,38,-19,28);
-        a.path("#334751",0,-19,-22,-12,-32,12,-32,19,-22,15,23,8,33,-8,33,-15,23);
-        a.rect(-11,15,22,3,GOLD);
-        a.ring(0,-10,14,PANEL,0);
-        a.ring(0,-10,11,CYAN,1.5);
-        a.ring(-3,-13,3,WHITE,0);
         a.c.restore();
+        boolean upgrade = detail >= DroneKit.UPGRADE;
+        int side = upgrade ? 1 : -1;
+        int y = TOP + (upgrade ? detail-DroneKit.UPGRADE : detail)*STEP + 22;
+        String color = upgrade ? CYAN : GOLD;
+        a.path(color,1.5,480+side*152,y,480+side*130,y,480+side*91,266,480+side*52,266);
+        a.ring(480+side*91,266,4,color,0);
+        a.bracket(480,266,119,88,12,color);
     }
 }
