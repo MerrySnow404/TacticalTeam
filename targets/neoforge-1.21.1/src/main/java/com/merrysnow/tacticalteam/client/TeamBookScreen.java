@@ -50,7 +50,7 @@ public final class TeamBookScreen extends ApricityScreen {
         onClose();
     }
 
-    public TeamBookScreen(String path) {
+    private TeamBookScreen(String path) {
         super(path);
         setPauseGame(false);
     }
@@ -74,9 +74,7 @@ public final class TeamBookScreen extends ApricityScreen {
 
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
         if (CommandWheel.CEASE.matches(key, scan)) { CommandWheel.cease(); return true; }
-        if (!CommandWheel.BOOK.matches(key, scan)) return super.keyPressed(key, scan, modifiers);
-        onClose();
-        return true;
+        return super.keyPressed(key, scan, modifiers);
     }
 
     private net.minecraft.locale.Language renderedLanguage;

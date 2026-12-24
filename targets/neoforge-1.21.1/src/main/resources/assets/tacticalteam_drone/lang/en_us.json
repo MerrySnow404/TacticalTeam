@@ -1,7 +1,7 @@
 {
   "item.tacticalteam.recon_drone": "Recon Drone",
   "entity.tacticalteam.recon_drone": "Recon Drone",
-  "drone.tacticalteam.tip": "%s Launch / recall    %s Tablet → Drone bench",
+  "drone.tacticalteam.tip": "%1$s: Launch / recall   /   %2$s + %1$s with tablet in offhand: Open tablet for setup",
   "drone.tacticalteam.launch": "Launch drone",
   "drone.tacticalteam.ready": "Ready",
   "key.tacticalteam.drone_sensor": "Drone: Cycle sensor",

@@ -1,5 +1,12 @@
 # Tactical Team AutoJS 实机验收记录
 
+## 2026-12-24 · 战术平板物品入口
+
+NeoForge 1.21.1 / JDK 21，`clean build verifyHotDebug` 通过，111 项单测通过。AutoJS 1.0.2 独立 Rhino，28641，`status` 确认 client 和单人集成服 server，新建生存世界 `acceptance-tablet-item-2412a`。入世界前后 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、失焦不暂停。100 次 status / eval_js 回读 `isError=false`、`ok=true`，diagnostics 仅后台模式信息。
+
+- client `mc.options.keyMappings` 仅 6 项归队按键；`keyboardHandler.keyPress` 模拟 H，空手和手持平板均不打开，已开队册也不关闭。server `item replace` 给平板，client `KeyMapping.click(mc.options.keyUse.getKey())` 打开 Roster，DOM `cmd0.click()` 后 server `Snapshot.build(p)` 回读队伍 ID 非空，Esc 关闭，重新使用进入 Field map。旁观持平板使用显示只读提示。
+- 主手无人机、副手平板，`keyShift.setDown(true)` 后使用，未起飞，`bench` 进入 DroneBench，Esc 返回地图，`flight` 放飞，使用键召回。无平板也可放飞和召回。首次脚本将空界面解码后的 None 与字符串比较，另有标记探针漏调 `Markers.describe`、重复点返回 `duplicate`；修正读数并换方向后，V 返回 `mark/ok`，两端均 2 个标记，召回后 `DroneView.camera()` 为空。未测物理按键、手工合成、多人或专服。以下 H 键记录均属历史版本。
+
 ## 2026-12-24 · tt-field-test-24（战术终端视觉改版）
 
 NeoForge 1.21.1，JDK 21，`clean build verifyHotDebug`，111 个测试通过。AutoJS 1.0.2，独立 Rhino，28641，`status` 确认 client 和集成服 server。单客户端 854×480，两次启动均开启 `AutoJS.background(true)`，入世界前后检查未抓取、GLFW NORMAL、静音且不因失焦暂停。以下 eval_js 结果 isError=false、ok=true，diagnostics 仅后台模式信息。[实机截图](field-ui.jpg)

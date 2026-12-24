@@ -89,7 +89,8 @@ class LanguageResourcesTest {
     void dynamicKeysUsedByHudWheelAndRosterHaveFallbacks() throws IOException {
         var values = translations("en_us");
         Map.of(
-                "key.tacticalteam.", "wheel mark ready book cease drone_sensor drone_sync",
+                "key.tacticalteam.", "wheel mark ready cease drone_sensor drone_sync",
+                "tt.tablet.", "tip",
                 "drone.tacticalteam.", "tip launch recall",
                 "tt.", "go guard regroup hold all one dawn dusk cancel confirm rescue.busy empty.state empty.team",
                 "tt.comm.", "confirm arrived failed down rescue chatter",

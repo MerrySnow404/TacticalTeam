@@ -27,7 +27,6 @@ public final class CommandWheel extends ApricityScreen {
     private static final KeyMapping WHEEL = new KeyMapping("key.tacticalteam.wheel", GLFW.GLFW_KEY_G, CATEGORY);
     static final KeyMapping MARK = new KeyMapping("key.tacticalteam.mark", GLFW.GLFW_KEY_V, CATEGORY);
     static final KeyMapping READY = new KeyMapping("key.tacticalteam.ready", GLFW.GLFW_KEY_B, CATEGORY);
-    static final KeyMapping BOOK = new KeyMapping("key.tacticalteam.book", GLFW.GLFW_KEY_H, CATEGORY);
     private static final String[] ACTIONS = {"go", "guard", "regroup", "hold"};
     static String scope = "all";
     static UUID selected;
@@ -58,7 +57,6 @@ public final class CommandWheel extends ApricityScreen {
         event.register(WHEEL);
         event.register(MARK);
         event.register(READY);
-        event.register(BOOK);
         event.register(CEASE);
     }
 
@@ -75,7 +73,7 @@ public final class CommandWheel extends ApricityScreen {
     @SubscribeEvent
     public static void tabletTip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
         if (event.getItemStack().is(TacticalTeamNeoForge121.TABLET.get())) {
-            event.getToolTip().add(Component.translatable("tt.tablet.tip", BOOK.getTranslatedKeyMessage())
+            event.getToolTip().add(Component.translatable("tt.tablet.tip", Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage())
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     }
@@ -103,9 +101,6 @@ public final class CommandWheel extends ApricityScreen {
             while (WHEEL.consumeClick()) { }
         }
         if (mc.screen != null) return;
-        if (BOOK.consumeClick() && !vehicleBinding(mc, BOOK)) {
-            mc.setScreen(new TeamBookScreen("screens/tacticalteam/team_book.html"));
-        }
         if (WHEEL.consumeClick() && !vehicleBinding(mc, WHEEL)) mc.setScreen(new CommandWheel());
     }
 

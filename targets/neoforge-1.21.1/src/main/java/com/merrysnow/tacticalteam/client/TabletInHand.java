@@ -40,6 +40,17 @@ public final class TabletInHand {
         raise = new Raise(mc.player, hand, mc.player.getInventory().selected, Util.getMillis());
     }
 
+    // Spectator mode skips RightClickItem. Keep the read-only view tied to a held tablet.
+    @SubscribeEvent public static void spectatorUse(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isUseItem() || event.getHand() != InteractionHand.MAIN_HAND) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !mc.player.isSpectator() || mc.screen != null
+                || !mc.player.isHolding(TacticalTeamNeoForge121.TABLET.get())) return;
+        event.setSwingHand(false);
+        event.setCanceled(true);
+        mc.setScreen(TeamBookScreen.fieldMap());
+    }
+
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (dashboard != null && !dashboard.inLevel(mc.level)) clear();

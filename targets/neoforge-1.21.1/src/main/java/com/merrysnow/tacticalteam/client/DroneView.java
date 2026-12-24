@@ -47,7 +47,8 @@ public final class DroneView {
     @SubscribeEvent public static void tooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
         if (event.getItemStack().is(TacticalTeamNeoForge121.DRONE_KIT.get())) {
             event.getToolTip().add(net.minecraft.network.chat.Component.translatable("drone.tacticalteam.tip",
-                    Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage(), CommandWheel.BOOK.getTranslatedKeyMessage())
+                    Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage(),
+                    Minecraft.getInstance().options.keyShift.getTranslatedKeyMessage())
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     }

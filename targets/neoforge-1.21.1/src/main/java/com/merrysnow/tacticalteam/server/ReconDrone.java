@@ -99,7 +99,10 @@ public final class ReconDrone extends Entity {
 
         @Override public InteractionResultHolder<ItemStack> use(Level level, Player user, InteractionHand hand) {
             ItemStack kit = user.getItemInHand(hand);
-            if (hand != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(kit);
+            if (hand != InteractionHand.MAIN_HAND || (user.isSecondaryUseActive()
+                    && user.getOffhandItem().is(TacticalTeamNeoForge121.TABLET.get()))) {
+                return InteractionResultHolder.pass(kit);
+            }
             if (user instanceof ServerPlayer player && !launch(player)) return InteractionResultHolder.fail(kit);
             return InteractionResultHolder.sidedSuccess(kit, level.isClientSide);
         }
