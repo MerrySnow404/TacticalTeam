@@ -93,9 +93,10 @@ class LanguageResourcesTest {
             assertTrue(english.containsKey(prefix));
             for (int i = 1; i <= 6; i++) assertTrue(english.containsKey(prefix + "." + i));
         }
-        for (String lesson : "start open map team bind arrive mark pulse support drone".split(" ")) {
-            assertTrue(english.containsKey("tt.lesson." + lesson));
-        }
+        assertEquals(java.util.List.of("tt.lesson.bind", "tt.lesson.open", "tt.lesson.self"),
+                english.keySet().stream().filter(key -> key.startsWith("tt.lesson.")).sorted().toList());
+        assertEquals("现在我该创建自己的战术小队了。", chinese.get("tt.lesson.open"));
+        assertEquals("队长，我们可以通过你的指令轮盘来协作配合。", chinese.get("tt.lesson.bind"));
         english.forEach((key, text) -> assertEquals(
                 binding.matcher(text).results().map(MatchResult::group).sorted().toList(),
                 binding.matcher(chinese.get(key)).results().map(MatchResult::group).sorted().toList(), key));

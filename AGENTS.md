@@ -1,6 +1,6 @@
 # Tactical Team 开发规范
 
-项目 mod id 为 tacticalteam，Java 包名 / Gradle group 为 com.merrysnow.tacticalteam。功能与目标配置见 [README](README.md)。本工程已完成初始化；不得再次运行初始化脚本覆盖维护者编辑的文档。初始化不是构建、兼容性或运行行为验证，禁止编造已通过的测试和功能。当前仅 neoforge-1.21.1 为主力 target，已有 clean build、单人冒烟与本机双客户端集成服专项验证（非完整验收），其他 target 未验证；自测归档在 `acceptance-runs/`，记录见 [AutoJS 实机验收记录](docs/AUTOJS_ACCEPTANCE_REPORT.md)。
+项目 mod id 为 tacticalteam，Java 包名 / Gradle group 为 com.merrysnow.tacticalteam。功能与目标配置见 [README](README.md)。本工程已完成初始化；不得再次运行初始化脚本覆盖维护者编辑的文档。初始化不是构建、兼容性或运行行为验证，禁止编造已通过的测试和功能。当前仅 neoforge-1.21.1 为主力 target，已有 clean build、单人冒烟与本机双客户端集成服专项验证（非完整验收），其他 target 未验证。
 
 ## 架构与修改边界
 
@@ -13,9 +13,6 @@
 - 共用模组元数据放根 `gradle.properties`，版本、loader、JDK 和 `debug_*` 放 target 属性。普通本地 jar 放目标 `libs/`，不假定存在传递依赖。
 - 插件和运行配置归 target；通用源码接入、热调试、发布逻辑分别复用 `gradle/target-conventions/shared.gradle`、`hot-debug.gradle`、`publish.gradle`。
 
-- NeoForge 1.21.1 的测试复用主源码编译类路径以验证 NBT 和坐标；普通 JUnit 不运行加载器的访问转换，涉及实际 EntityMaid 的行为须在 AutoJS 游戏实例验证。
-- NeoForge 1.21.1 的移动取消为 `cancel_move`（仅 `one`）；同步 `cancel` 独立。`ready` / `unready` 按目标状态幂等执行，客户端传 `signalId`。队伍区域记录按维度和 64 格网格存于 `TeamData.extra()`，不要随支援冷却清除。
-
 ## IDE 与构建
 
 - 单版本开发独立打开目标目录，使用其 wrapper 与 `ci.properties` 指定的 JDK。
@@ -24,13 +21,6 @@
 - 工作区 composite build 共用工作区 Gradle/JVM，不使用被包含目标的 wrapper；切换前检查兼容性，非主版本用独立 wrapper 验证。
 - 根和 CI 自动扫描 targets，禁止维护固定版本名单。`ci.enabled` 是验证配置，不是兼容性证据。新增目标遵循 [自动发现指南](docs/CI_TARGET_DISCOVERY.md)。
 - 标准验证：target 目录执行 `clean build`；共享层可执行根 `./gradlew -p common build`，但单独 common 成功不代表目标矩阵通过。产物需检查 metadata、共享类、资源及版本范围。
-
-- NeoForge 1.21.1 的驻留通过 `TeamData.extra().anchors` 记录队伍、主人、发令者、维度与位置，重载校验权限。移动和主动扫描共用已加载区块射线。通信快照 `commSuppressed` 为会话内队伍累计去重数；`commandUntil` 表示统一发包限流截止时间；`guardUntil` 是按玩家单独计算的守护切换截止时间（成功后 10 tick）。跨维度固定点不得在其他维度直接套用，支援不得把离线主人的女仆作为补给目标。自动发现掉落物只从在线主人所在的 ServerLevel 查找已加载女仆，离线、异维不新增标记，已有标记按原生命周期处理。
-- NeoForge 1.21.1 的队册、轮盘使用 ApricityScreen；世界标记与观察条复用 SquadHud 的 ApricityUI 文档。界面字体按系统字体 `Microsoft YaHei` 渲染，不将微软雅黑字体文件打入模组。轮盘命中与标记投影需匹配 960×540 fit 视口。小队、轮盘提示和无人机飞行读数使用文字描边，不用矩形底板；轮盘提示放在圆盘上方，避免遮挡经验条。HUD 不拦截输入，隐藏、退出及资源重载时检查文档生命周期。新配置默认 compact，保留已有模式。精简名单只列其他在线玩家，异维不算距离；full 另列实际车组岗位，女仆常态详情在编成页。倒地、受伤、受阻、字幕、空间标记和观察条不依赖名单非空。手持平板按当前帧实际渲染状态隐藏名单，`TabletPose.markerOpacity` 仅控制模组空间标记。平板不得拦截或改动原版 HUD 图层，不改变通信字幕的下方居中位置、字号和宽度，不写回 HUD 配置或干扰无人机。
-- NeoForge 1.21.1 的战术平板复用 `TeamBookScreen` 和 `TeamWire` 快照。只通过手持 `tactical_tablet` 使用物品进入队册，无队显示编成，有队打开地图。不注册 H，物品不作为指令权限。`TabletMap` 负责相对投影、边缘约束与比例；跨维度和挂起点位不投影。`TabletVisuals` 用 Apricity 文档到 GUI 的坐标变换和列表裁剪绘制已加载角色，未加载时保留卡片编号。共享地图与手持平板复用 `TabletDashboard.sampleTerrain`，不强制加载区块。无人机整备预览单独构造 `DroneRenderer.buildModel()`，不改变飞行实体姿态。第一人称 `TabletInHand` 在 RenderHandEvent 内用共享变换绘制玩家手臂和 `TabletDashboard` 动态贴图，只采样已加载客户端地表。`TabletPose` 用插值俯仰角按原版地图的 4.5°–49.5° 余弦曲线放低或托起，右键过渡收敛到固定 GUI 视口，校验手、物品、视角和界面状态，退出及资源重载释放贴图。HUD 切换走平板底栏，车组管理走协作页，主手无人机、副手平板时，潜行使用让主手返回 PASS，副手打开平板，可从顶栏整备或放飞；不再注册 J、[、U、Z。保留紧急停火键和原版使用键放飞 / 召回。
-- NeoForge 1.21.1 的队册与 HUD 拒绝提示统一走 `CommandFeedback`，新增业务码须同步 `common/src/main/resources/assets/tacticalteam/lang/` 中英文资源和 `LanguageResourcesTest`。无队时不显示队伍统计，邀请倒计时使用服务器快照 `until - now`，新邀请不得沿用上次拒绝成功提示。
-- 区域支援和手动标记共用实体及方块分类，扫描时使用实际命中的 UUID 或方块坐标，不从邻近位置反推。倒地是已标记伙伴的实时状态，不重建标记或刷新过期时间；队内不同伙伴即使靠近也应按 UUID 各自保留。
-- 集合以发令时队长位置和朝向分槽，到达后按各自主人跟随。队长离线仅挂起集合、拒绝新集合，在线主人的常态跟随按 0° 分槽，重连后恢复当前队长朝向。撤销移动权限不能清掉仍在编主人的守护；解绑、换主、退队时须同步清除旧命令与锚点，避免同 tick 重编继承。分享补给消耗发起者食物治疗最近的合格伤员，不转移物品。满员时发邀请和接受邀请都要校验人数，满员拒绝接受不消费或延期原邀请。对应 A09、B10–B12、F03，按实际改动选用。
 
 ## 必须使用 AutoJS 热调试
 
@@ -46,25 +36,6 @@
 - 默认端点 `http://127.0.0.1:25585/mcp`，`/health` 探活；配置在游戏目录 `config/autojs.json`，多实例使用 `AUTOJS_PORT`。本项目自测固定 `28641`，进入世界后首条 client eval 执行 `AutoJS.background(true)`，主音量设为 0.0、`pauseOnLostFocus=false`。从 AutoJS jar 提取 `SKILL.md` 查详细用法，不依赖维护者机器上的绝对路径。
 - 任意代码执行端点只供本机开发，禁止暴露公网或玩家生产环境；共享环境设置 token，不提交凭据，不操作无关世界/文件。首次 Minecraft EULA 必须由用户阅读并接受。
 - 仓库不可访问、依赖缺失、游戏或端点不能启动时记录具体阻塞，不能静默改用本地替代物或伪称验证完成。
-
-## 新手引导（NeoForge 1.21.1）
-
-- `data/tacticalteam/advancement/field/` 为原版进度树，`FieldTraining` 只在首次完成对应进度时向本人快照附带一次对白。获得平板只解锁进度，不触发对白。`tablet_open` 在抬起完成后发送，服务端核对手持，不以进度代替指令权限。首次打开、建队和编入要在无队及平板内可见；对白不写入队伍通信。
-- `FieldManual` 从平板按章节跳转，返回保持原页；`TabletHints` 只借用 DOM 命中，延迟后用 GuiGraphics 自绘，不能用 AUI 内置 tooltip。战术手册与引导键在统一的 `tacticalteam` 中英文语言文件中同步，按键从当前绑定取值。用隔离新世界验证首次及重复触发、手册跳转和锁定提示。
-
-## 独立侦察无人机
-
-- NeoForge 1.21.1 的 `ReconDrone` 和 `DroneView` 使用独立的 `tacticalteam:recon_drone` 临时实体、物品及 `flight` 输入包，不链接载具模组。服务器校验操作者与实体 ID，每 tick 结算移动；不接受客户端坐标。标记走 `Markers.pick` 的真实镜头射线，飞行不能改变玩家本体位置或加载远处区块。改动后在不装载具模组的 AutoJS 实例验证部署、视角、标记、回收及输入恢复。
-
-- 无人机整备存主手物品 `CUSTOM_DATA`，`DroneKit` 统一校验模块、技能、经验与参数。`DroneSystems` 负责已加载区块内识别、干扰和载荷。`DroneSensor` 使用独立后处理链，不替换全局 shader；热成像绑定 `DroneHeatMixin`，仅处理可见模型。变更后检查夜视、热成像、干扰、资源重载和退出复位。同步复用 `Signals`，不得跳过就绪判定。
-
-- 无人机飞行界面由 ApricityUI `overlays/drone_feed.html` 和 `DroneHud` 驱动，整备使用 `DroneBench` / `ApricityScreen`。共用 `DroneCanvas`、960×540 fit 和系统 Microsoft YaHei；不要分发字体文件。仅拦截原版图层，保留 ApricityUI 依赖的 RenderGuiEvent.Post，检查隐藏、召回、重载和退出后的文档释放。
-
-## 可选载具兼容
-
-- NeoForge 1.21.1 可选兼容 `ywzj_vehicle`（基线 0.6.3）。通过 `@Pseudo` Mixin 读取 `AbstractVehicle`、`Seat` 与普通 `PartUnit`，不反射、不编译链接或打包载具模组。仅在归队许可的 `startRiding` 中过滤原生分座的空位流，保留玩家选门和原生同步；升级载具模组须核对 `onEnterVehicle` 的第二个 `findFirst`、`changeSeat` 和 `WeaponUnit.shoot`。禁止占驾驶位，默认禁止专用操作位；独立机枪位的唯一例外见下。仅在线主人驾驶且有合格座时允许随乘，飞行器离地不主动乘降。`BoatAccess.supports` 用于乘降，支援 3 只能用 `callable`，不能把陆空载具、无人机或残骸视为空船。
-- 集成验证需使用真实游戏实例安装 `ywzj_vehicle`、其运行依赖和 TacticalTeam，测试主人驾驶、女仆登船/下船、座位满后等候与空位恢复。未安装该可选模组时，无此兼容行为。
-- `docs/TACTICAL_TEAM.md` §8.1–8.4 的机枪手是默认关闭的实验扩展（`vehicleGunners`）。岗位偏好保存在 `TeamData.extra().crewRoles`，授权只在服务器内存，离岗/停火使旧请求失效。仅允许 `GunnerRules` 精确匹配的独立岗位，通过 `WeaponUnit.aimContexts` 校验实际射线并逐次调用原生 `shoot`，不得自行消耗或生成弹药。继承的冷却/弹药方法用接口调用，不向 VehicleCannon 混入抽象覆盖。MG01–MG07 按改动选用，普通乘降和机枪手分别记录。
 
 ## 发布、文档与交付
 

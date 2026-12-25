@@ -20,12 +20,13 @@ public final class FieldDialogue {
     private FieldDialogue() {}
 
     static void show(CompoundTag state) {
-        if (!enabled()) return;
+        String lesson = state.getString("lesson");
+        if (!enabled() || !(lesson.equals("open") || lesson.equals("bind"))) return;
         remove();
         speaker = state.getString("speaker");
         if (speaker.isBlank()) speaker = I18n.get("tt.lesson.self");
         if (speaker.codePointCount(0, speaker.length()) > 16) speaker = speaker.substring(0, speaker.offsetByCodePoints(0, 15)) + "…";
-        line = FieldManual.text("tt.lesson." + state.getString("lesson"));
+        line = I18n.get("tt.lesson." + lesson);
         remaining = 150;
     }
 
