@@ -16,6 +16,7 @@ public final class ClientState {
             return;
         }
         latest = snapshot.copy();
+        radio(snapshot);
         if (snapshot.contains("lesson")) FieldDialogue.show(snapshot);
     }
 
@@ -23,7 +24,12 @@ public final class ClientState {
         return latest.copy();
     }
 
+    public static void radio(CompoundTag packet) {
+        SquadRadio.accept(packet);
+    }
+
     public static void clear() {
+        SquadRadio.clear();
         latest = new CompoundTag();
     }
 }

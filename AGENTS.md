@@ -2,7 +2,7 @@
 
 项目 mod id 为 tacticalteam，Java 包名 / Gradle group 为 com.merrysnow.tacticalteam。功能与目标配置见 [README](README.md)。本工程已完成初始化；不得再次运行初始化脚本覆盖维护者编辑的文档。初始化不是构建、兼容性或运行行为验证，禁止编造已通过的测试和功能。当前仅 neoforge-1.21.1 为主力 target，已有 clean build、单人冒烟与本机双客户端集成服专项验证（非完整验收），其他 target 未验证。
 
-**不允许修改 AGENTS.md 和 README.md。**
+**不允许修改 AGENTS.md 和 README.md，不允许修改网络协议版本。**
 
 ## 架构与修改边界
 

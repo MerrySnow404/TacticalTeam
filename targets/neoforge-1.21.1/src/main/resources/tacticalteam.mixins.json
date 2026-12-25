@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "EntityQuietFollowMixin",
+    "TaczShotMixin",
     "MaidFollowOwnerTaskMixin",
     "MaidFollowOwnerVehicleTaskMixin",
     "MaidQuietSaveMixin",

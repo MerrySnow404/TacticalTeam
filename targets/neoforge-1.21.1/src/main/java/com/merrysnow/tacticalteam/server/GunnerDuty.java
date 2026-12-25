@@ -3,6 +3,7 @@ package com.merrysnow.tacticalteam.server;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.merrysnow.tacticalteam.TacticalTeamNeoForge121;
 import com.merrysnow.tacticalteam.core.Roster;
+import com.merrysnow.tacticalteam.core.RadioCue;
 import com.merrysnow.tacticalteam.server.LimitlessVehicle.Gun;
 import com.merrysnow.tacticalteam.server.LimitlessVehicle.Seat;
 import com.merrysnow.tacticalteam.server.LimitlessVehicle.Station;
@@ -40,6 +41,13 @@ public final class GunnerDuty {
         UUID requester;
         boolean retiring;
         int lastShot = -100;
+        boolean empty;
+
+        boolean grant(String token) {
+            if (!permit.grant(token)) return false;
+            Comms.report(maid, RadioCue.ARMED);
+            return true;
+        }
 
         Post(EntityMaid maid, UUID team, Seat seat, Station station) {
             this.maid = maid;
@@ -52,7 +60,9 @@ public final class GunnerDuty {
         }
 
         void stop() {
+            boolean allowed = permit.allowed();
             permit.stop();
+            if (allowed && !maid.isRemoved() && maid.isAlive()) Comms.report(maid, RadioCue.CEASE);
             lastShot = -100;
         }
 
@@ -143,13 +153,13 @@ public final class GunnerDuty {
         if (post == null) return "no_station";
         if (!post.valid(player)) return "station_invalid";
         if (!Orders.guarding(server, team.id(), owner, id)) return "guard_required";
-        return post.permit.grant(value) ? "ok" : "stale_station";
+        return post.grant(value) ? "ok" : "stale_station";
     }
 
     static void guard(ServerPlayer actor, UUID maid, boolean guard) {
         Post post = POSTS.get(maid);
         if (post == null || !actor.getUUID().equals(post.owner)) return;
-        if (guard && post.valid(actor)) post.permit.grant(post.permit.token());
+        if (guard && post.valid(actor)) post.grant(post.permit.token());
         else post.stop();
     }
 
@@ -242,8 +252,12 @@ public final class GunnerDuty {
             }
             if (!Orders.guarding(server, post.team, post.owner, post.maid.getUUID()) && post.permit.allowed()) post.stop();
             if (post.permit.allowed() && GunnerFire.step(post.maid, post.station, post.gun)) {
+                if (server.getTickCount() - post.lastShot > 100) Comms.report(post.maid, RadioCue.FIRING);
                 post.lastShot = server.getTickCount();
             }
+            boolean empty = post.permit.allowed() && post.gun.tacticalteam$ammo() <= 0;
+            if (empty && !post.empty) Comms.report(post.maid, RadioCue.EMPTY);
+            post.empty = empty;
         }
         if (!enabled()) return;
         TeamData data = TeamData.get(server);
@@ -268,6 +282,7 @@ public final class GunnerDuty {
                     Post post = new Post(maid, team.id(), current, station);
                     POSTS.put(maid.getUUID(), post);
                     if (!post.valid(owner)) post.retiring = true;
+                    else Comms.report(maid, RadioCue.STANDBY);
                 }
             }
         }
@@ -287,6 +302,7 @@ public final class GunnerDuty {
             if (post.vehicle != vehicle || post.seat != view.tacticalteam$seats().get(index) || !post.seated()) continue;
             if (post.requester != null && !post.requester.equals(player.getUUID())) return;
             post.stop();
+            if (post.requester == null) Comms.report(post.maid, RadioCue.YIELDING);
             post.requester = player.getUUID();
             post.retiring = true;
             if (yieldStation(post)) POSTS.remove(post.maid.getUUID());

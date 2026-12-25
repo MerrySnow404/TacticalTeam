@@ -62,6 +62,7 @@ public final class SquadHud {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        SquadRadio.tick(mc);
         CompoundTag state = TeamWire.state();
         if (state.getLong("seq") > lastFeedbackSeq) {
             lastFeedbackSeq = state.getLong("seq");
@@ -102,10 +103,9 @@ public final class SquadHud {
             document.getElementById("rows").setInnerHTML(previous);
         }
         updateText("notice", notice(mc, state, cn));
-        var messages = state.getList("comm", Tag.TAG_COMPOUND);
-        var message = messages.isEmpty() ? null : messages.getCompound(0);
-        captionUntil = message == null ? 0 : message.getLong("until") - (message.getInt("priority") < 3 ? 40 : 0);
-        String line = HudOptions.SUBTITLES.value().equals("on") && state.getLong("now") < captionUntil ? caption(message) : "";
+        var message = SquadRadio.current();
+        captionUntil = SquadRadio.until();
+        String line = HudOptions.SUBTITLES.value().equals("on") && message != null ? caption(message) : "";
         updateText("caption", line);
         String sender = line.isEmpty() ? "" : callsign(state, message);
         updateText("sender", sender);
@@ -116,14 +116,7 @@ public final class SquadHud {
     }
 
     static String callsign(CompoundTag state, CompoundTag message) {
-        String id = message.getString("actor");
-        for (String key : List.of("players", "maids")) for (Tag item : state.getList(key, Tag.TAG_COMPOUND)) {
-            var unit = (CompoundTag)item;
-            if (id.isEmpty() || !id.equals(unit.getString("id"))) continue;
-            String group = unit.getString("group");
-            return unit.getString("name") + (group.isEmpty() ? "" : "  /  " + I18n.get("tt."+group));
-        }
-        return "SQUAD  /  COMMS";
+        return SquadRadio.call(state, message, true);
     }
 
     private static void updateText(String id, String text) {
@@ -212,12 +205,7 @@ public final class SquadHud {
     private static String escape(String s) { return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;"); }
 
     static String caption(CompoundTag line) {
-        String key = "tt.comm." + line.getString("category");
-        String text = line.getString("text");
-        if (!text.isBlank() && !text.equals(key)) return text;
-        String variant = key + "." + HudOptions.TONE.value();
-        if (I18n.exists(variant)) return I18n.get(variant);
-        return I18n.exists(key) ? I18n.get(key) : "";
+        return SquadRadio.words(line, true);
     }
 
     private static void remove() {

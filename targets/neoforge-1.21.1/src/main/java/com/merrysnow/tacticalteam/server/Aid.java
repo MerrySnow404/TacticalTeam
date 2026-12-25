@@ -2,6 +2,7 @@ package com.merrysnow.tacticalteam.server;
 
 import com.merrysnow.tacticalteam.core.ActionStat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.merrysnow.tacticalteam.core.RadioCue;
 import com.merrysnow.tacticalteam.core.RescueTimer;
 import com.merrysnow.tacticalteam.core.Roster;
 import java.util.HashMap;
@@ -171,7 +172,7 @@ public final class Aid {
             Long seen = DOWN_SEEN.get(target);
             if (seen == null || seen.longValue() != until) {
                 DOWN_SEEN.put(target, until);
-                Comms.say(server, team.leader(), "down", null);
+                Comms.report(server, target, RadioCue.DOWN, target);
             }
         }
 
@@ -206,6 +207,7 @@ public final class Aid {
                 continue;
             }
             RESCUES.put(target, new Rescue(team.id(), target, maid.getUUID(), ref.owner(), false));
+            if (maid.distanceToSqr(entity) > RESCUE_RANGE_SQR) Comms.report(server, maid.getUUID(), RadioCue.COMING, target);
             assigned.add(maid.getUUID());
         }
     }
@@ -267,13 +269,14 @@ public final class Aid {
             Long started = RESCUE_STARTED.get(rescue.target);
             if (started == null || started.longValue() != until) {
                 RESCUE_STARTED.put(rescue.target, until);
-                Comms.say(server, team.leader(), "rescue", null);
+                Comms.report(server, rescue.helper, RadioCue.RESCUE, rescue.target);
             }
         }
         if (rescue.progress < RESCUE_TICKS) {
             return true;
         }
         if (Downed.revive(living)) {
+            Comms.report(server, rescue.helper, RadioCue.SAVED, rescue.target);
             roster.award(team.leader(), 2);
             if (helper instanceof ServerPlayer rescuer) {
                 ActionStats.count(rescuer, living instanceof ServerPlayer ? ActionStat.SAVED_PLAYER : ActionStat.SAVED_MAID);
@@ -395,6 +398,10 @@ public final class Aid {
     }
 
     private static void release(MinecraftServer server, Rescue rescue) {
+        if (rescue.progress > 0 && Downed.isDown(server, rescue.target)) {
+            RESCUE_STARTED.remove(rescue.target);
+            Comms.report(server, rescue.helper, RadioCue.INTERRUPTED, rescue.target);
+        }
         if (rescue.playerHelper) {
             return;
         }

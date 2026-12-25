@@ -1,6 +1,7 @@
 package com.merrysnow.tacticalteam.server;
 
 import com.merrysnow.tacticalteam.core.ActionStat;
+import com.merrysnow.tacticalteam.core.RadioCue;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -53,6 +54,7 @@ final class DroneSystems {
         ServerLevel level = pilot.serverLevel();
         DroneKit kit = drone.kit();
         if (jammed(level, drone.blockPosition()) || jammed(level, pilot.blockPosition())) {
+            if (jamTicks == 0) Comms.report(pilot, RadioCue.JAMMED);
             jamTicks += 5;
             drone.telemetry(-jamTicks, 0);
             if (jamTicks >= 60) drone.recall();
@@ -67,6 +69,7 @@ final class DroneSystems {
         var nearby = level.getEntitiesOfClass(Mob.class, drone.getBoundingBox().inflate(radius), mob -> mob instanceof Enemy
                 && mob.distanceToSqr(drone) <= radius * radius && !mob.isInvisible() && mob.isAlive());
         nearby.sort(Comparator.comparingDouble(drone::distanceToSqr));
+        var newContacts = new java.util.ArrayList<Mob>();
         int rays = 0;
         for (Mob mob : nearby) {
             boolean close = mob.distanceToSqr(drone) < kit.noise() * kit.noise();
@@ -82,8 +85,15 @@ final class DroneSystems {
                 observed.put(mob.getUUID(), now + 1200);
                 ActionStats.count(pilot, ActionStat.CONTACT);
                 Markers.discover(pilot, mob);
+                newContacts.add(mob);
             }
         }
+        if (!newContacts.isEmpty()) {
+            var team = TeamData.get(level.getServer()).roster().team(pilot.getUUID());
+            if (team != null) CombatWatch.contacts(Comms.channel(level.getServer(), team), pilot, drone,
+                    newContacts, java.util.Set.of(), level.getGameTime(), RadioCue.RECON);
+        }
+        if (exposure < 100 && heard && exposure >= 88) Comms.report(pilot, RadioCue.EXPOSED);
         exposure = Math.clamp(exposure + (heard ? 12 : -8), 0, 100);
         if (exposure == 100 && now % 20 == 0) {
             drone.hurt(level.damageSources().generic(), 2);
@@ -125,6 +135,7 @@ final class DroneSystems {
                                 && e.distanceToSqr(drone) <= 25 && Downed.isDown(level.getServer(), e.getUUID()) && visible(drone, e))
                         .stream().min(Comparator.comparingDouble(drone::distanceToSqr));
                 if (target.isEmpty() || !Downed.revive(target.get())) return;
+                Comms.report(level.getServer(), pilot.getUUID(), RadioCue.SAVED, target.get().getUUID());
                 level.sendParticles(ParticleTypes.HEART, pos.x, pos.y, pos.z, 7, 0.4, 0.3, 0.4, 0);
             }
             case EMP -> {

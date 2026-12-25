@@ -1,0 +1,4 @@
+{
+  "radio.open": {"sounds": ["tacticalteam:radio/open"]},
+  "radio.close": {"sounds": ["tacticalteam:radio/close"]}
+}

@@ -2,6 +2,7 @@ package com.merrysnow.tacticalteam.server;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.merrysnow.tacticalteam.core.Roster;
+import com.merrysnow.tacticalteam.core.RadioCue;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -71,12 +72,27 @@ public final class Signals {
             if (current == null || !current.active()) return "not_ready";
             if (value != null && !value.isEmpty() && !current.id.toString().equals(value)) return "stale_session";
             UUID actor = player.getUUID();
-            return switch (normalized) {
+            List<Slot> changes = current.slots.values().stream().filter(slot -> slot.authorized(actor)
+                    && (target == null || slot.marker.equals(target)) && !slot.lost
+                    && slot.confirmed != normalized.equals("ready")).toList();
+            String result = switch (normalized) {
                 case "ready", "unready" -> current.ready(actor, target, "ready".equals(normalized));
                 case "cancel" -> current.cancel(actor, team.leader(), target);
                 case "pulse" -> pulse(server, data, roster, team, player);
                 default -> "invalid_action";
             };
+            if ("ok".equals(result)) {
+                if (normalized.equals("pulse")) Comms.report(player, RadioCue.PULSE);
+                else if (normalized.equals("cancel")) Comms.report(player, RadioCue.CANCEL);
+                else if (!changes.isEmpty()) {
+                    boolean all = current.slots.values().stream().allMatch(s -> s.confirmed && !s.lost);
+                    for (Slot slot : changes) {
+                        Comms.report(server, slot.member, all ? RadioCue.ALL_READY : slot.confirmed ? RadioCue.READY : RadioCue.UNREADY, slot.marker);
+                        if (all) break;
+                    }
+                }
+            }
+            return result;
         }
     }
 
@@ -201,6 +217,7 @@ public final class Signals {
             return "no_member";
         }
         session.add(target, member.id(), member.maid(), member.owner());
+        Comms.report(server, member.id(), RadioCue.ASSIGNED, target);
         STATES.computeIfAbsent(server, ignored -> new HashMap<>()).put(team.id(), session);
         return "ok";
     }
@@ -208,6 +225,7 @@ public final class Signals {
     private static void update(MinecraftServer server, Roster roster, Roster.Team team, Session session,
             List<Markers.Point> points, long now) {
         if (session.expire(now)) {
+            Comms.report(server, team.leader(), RadioCue.TIMEOUT, session.id);
             for (UUID id : team.players()) {
                 ServerPlayer player = server.getPlayerList().getPlayer(id);
                 if (player != null) player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
@@ -330,6 +348,7 @@ public final class Signals {
         if (!slot.lost && !valid(server, roster, team, slot, points, now)) {
             slot.confirmed = false;
             slot.lost = true;
+            Comms.report(server, team.leader(), RadioCue.SYNC_LOST, slot.marker);
         }
     }
 

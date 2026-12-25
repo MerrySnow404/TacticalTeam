@@ -84,6 +84,15 @@ class LanguageResourcesTest {
     }
 
     @Test
+    void radioCuesHaveLocalisedText() throws IOException {
+        var values = translations("zh_cn");
+        for (var cue : com.merrysnow.tacticalteam.core.RadioCue.values()) {
+            assertTrue(values.containsKey("tt.comm." + cue.id), cue.id);
+            assertTrue(values.containsKey("tt.radio.option." + cue.channel()), cue.channel());
+        }
+    }
+
+    @Test
     void tabletHintKeepsChineseUnitsAndPunctuationTogether() throws IOException {
         var chinese = translations("zh_cn");
         String example = chinese.get("tt.hover.stats.co_attack");

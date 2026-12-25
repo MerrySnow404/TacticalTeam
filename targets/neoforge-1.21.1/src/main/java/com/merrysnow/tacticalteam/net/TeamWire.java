@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 @EventBusSubscriber(modid = TacticalTeamNeoForge121.MOD_ID)
 public final class TeamWire {
-    public static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
     public static final int MAX_ACTION_LENGTH = 32;
     public static final int MAX_VALUE_LENGTH = 64;
 
@@ -109,6 +109,10 @@ public final class TeamWire {
                 return;
             }
             CompoundTag copy = payload.tag().copy();
+            if (copy.contains("radioTeam")) {
+                if (snapshot.getString("team").equals(copy.getString("radioTeam"))) ClientState.radio(copy);
+                return;
+            }
             snapshot = copy;
             ClientState.accept(copy);
         });

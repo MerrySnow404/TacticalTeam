@@ -115,7 +115,7 @@ public final class Dispatch {
                 result = Orders.apply(player, action, target, value);
                 window.record(action, result, now);
             }
-            Comms.say(server, player.getUUID(), "ok".equals(result) ? "confirm" : "failed", null);
+            if (!"ok".equals(result)) Comms.report(player, com.merrysnow.tacticalteam.core.RadioCue.FAILED);
         } else {
             result = RosterActions.apply(player, action, target, value);
         }
@@ -158,6 +158,7 @@ public final class Dispatch {
         if (!(event.getNewDamage() > 0.0F)) {
             return;
         }
+        CombatWatch.damage(event.getEntity(), event.getSource().getEntity());
         Aid.onHelperDamaged(event.getEntity());
         TeamData.get(event.getEntity().getServer()).stats().damage(event.getEntity(), event.getSource(), event.getNewDamage());
     }

@@ -9,8 +9,11 @@ import net.neoforged.fml.loading.FMLPaths;
 
 enum HudOptions {
     MODE("compact", "hidden", "full"), SIZE("normal", "small", "large"),
-    SIDE("left", "right"), MARKERS("on", "off"), SUBTITLES("on", "off"), TONE("calm", "bright", "gentle"),
-    GUIDANCE("on", "off");
+    SIDE("left", "right"), MARKERS("on", "off"), SUBTITLES("on", "off"), TONE("calm", "bright", "gentle", "tactical", "individual"),
+    GUIDANCE("on", "off"), RADIO("standard", "immersive", "professional", "minimal", "silent", "off"),
+    VOICE("auto", "pack", "system"), DIRECTION("compass", "relative", "clock", "off"),
+    VOLUME("80", "100", "0", "20", "40", "60"), BEEP("on", "off"),
+    ORDERS("on", "off"), INTEL("on", "off"), COMBAT("on", "off"), AID("on", "off"), DRONE("on", "off"), CREW("on", "off"), CHAT("on", "off");
 
     private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("tacticalteam-hud.properties");
     private final String[] choices;

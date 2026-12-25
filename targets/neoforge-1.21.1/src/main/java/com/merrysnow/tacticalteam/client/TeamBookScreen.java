@@ -618,8 +618,12 @@ public final class TeamBookScreen extends ApricityScreen {
         }
         else out.append(t("仅队长可更改阵型", "Only the leader can change formation"));
         out.append("</div>").append(label(t("小队面板", "Squad HUD"))).append("<div class='tools options'>");
-        for (HudOptions option : List.of(HudOptions.MODE, HudOptions.SIZE, HudOptions.SIDE,
-                HudOptions.MARKERS, HudOptions.SUBTITLES, HudOptions.TONE)) {
+        for (HudOptions option : HudOptions.values()) {
+            if (option == HudOptions.GUIDANCE) continue;
+            if (option == HudOptions.RADIO || option == HudOptions.ORDERS) {
+                out.append("</div>").append(label(option == HudOptions.RADIO ? t("战术通信", "Tactical radio") : t("频道筛选", "Channels")))
+                        .append("<div class='tools options'>");
+            }
             String key = option.value();
             String name = switch (option) {
                 case MODE -> t("显示", "Mode");
@@ -628,7 +632,7 @@ public final class TeamBookScreen extends ApricityScreen {
                 case MARKERS -> t("标记", "Markers");
                 case SUBTITLES -> t("字幕", "Captions");
                 case TONE -> t("语气", "Tone");
-                case GUIDANCE -> I18n.get("tt.manual.guidance");
+                default -> I18n.get("tt.radio.option." + option.name().toLowerCase(java.util.Locale.ROOT));
             };
             String prefix = switch (key) {
                 case "on" -> "● ━  "; case "off" -> "━ ○  ";
@@ -636,7 +640,9 @@ public final class TeamBookScreen extends ApricityScreen {
                 case "left" -> "◀  "; case "right" -> "▶  "; default -> "◇  ";
             };
             String style = "on".equals(key) ? "enabled" : "off".equals(key) ? "disabled" : "";
-            out.append(button(prefix+name+"   /   "+I18n.get("tt.hud.value."+key), style, () -> { option.next(); dirty = true; }));
+            String value = option == HudOptions.VOLUME ? key + "%" : I18n.get("tt.hud.value."+key);
+            out.append(button(prefix+name+"   /   "+value, style, () -> { option.next(); dirty = true; }));
+            if (option == HudOptions.BEEP) out.append(button(t("试听通信", "Test radio"), "", SquadRadio::preview));
         }
         return out.append("</div>").toString();
     }

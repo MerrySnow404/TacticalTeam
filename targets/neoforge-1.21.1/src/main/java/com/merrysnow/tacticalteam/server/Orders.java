@@ -1,6 +1,7 @@
 package com.merrysnow.tacticalteam.server;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.merrysnow.tacticalteam.core.RadioCue;
 import com.merrysnow.tacticalteam.TacticalTeamNeoForge121;
 import com.merrysnow.tacticalteam.core.Formation;
 import com.merrysnow.tacticalteam.core.Roster;
@@ -105,6 +106,8 @@ public final class Orders {
 
             ServerState state = STATES.computeIfAbsent(server, ignored -> new ServerState(data));
             ResourceKey<Level> dimension = actor.level().dimension();
+            boolean answered = false;
+            ArrivalBatch batch = new ArrivalBatch(selected.size());
             for (int selectedIndex = 0; selectedIndex < selected.size(); selectedIndex++) {
                 UUID maidId = selected.get(selectedIndex);
                 Roster.Maid ref = findMaid(team, maidId);
@@ -136,6 +139,20 @@ public final class Orders {
                     case "guard" -> applyGuard(state, key, actor);
                     default -> {
                     }
+                }
+                Order applied = state.orders.get(key);
+                if (movement && applied != null) applied.batch = batch;
+                if (!answered && maid != null && maid.level() == actor.level() && maid.isAlive()
+                        && !maid.isSleeping() && !Downed.isDown(server, maidId)) {
+                    Comms.report(server, maidId, switch (normalizedAction) {
+                        case "go" -> RadioCue.MOVING;
+                        case "regroup" -> RadioCue.REGROUP;
+                        case "hold" -> RadioCue.HOLD;
+                        case "cancel_move" -> RadioCue.CANCEL_MOVE;
+                        case "guard" -> applied != null && applied.guard ? RadioCue.GUARD_ON : RadioCue.GUARD_OFF;
+                        default -> RadioCue.CONFIRM;
+                    }, maidId);
+                    answered = true;
                 }
             }
             state.saveAnchors();
@@ -339,7 +356,7 @@ public final class Orders {
             FieldTraining.award(owner, "arrive");
             data.stats().record(owner.getUUID(), com.merrysnow.tacticalteam.core.ActionStat.ARRIVE, 1);
             data.setDirty();
-            Comms.say(server, order.key.owner(), "arrived", null);
+            order.batch.arrive(server, maid.getUUID(), false);
             changed = true;
         } else {
             double distance = Math.sqrt(distanceSqr);
@@ -353,7 +370,7 @@ public final class Orders {
                     order.goal = maid.position();
                     order.status = "failed";
                     order.anchorPending = false;
-                    Comms.say(server, order.key.owner(), "failed", null);
+                    Comms.report(server, order.key.maid(), RadioCue.BLOCKED, order.key.maid());
                     changed = true;
                 }
             }
@@ -395,7 +412,7 @@ public final class Orders {
             data.stats().record(owner.getUUID(), com.merrysnow.tacticalteam.core.ActionStat.RALLY_ARRIVE, 1);
             Movement.step(maid, owner, null, true, guard);
             data.setDirty();
-            Comms.say(server, order.key.owner(), "arrived", null);
+            order.batch.arrive(server, maid.getUUID(), true);
             pushState(owner);
             ServerPlayer issuer = notifyIssuer == null ? null : server.getPlayerList().getPlayer(notifyIssuer);
             if (issuer != null && !issuer.getUUID().equals(owner.getUUID())) {
@@ -441,7 +458,7 @@ public final class Orders {
             Movement.step(maid, owner, null, true, order.guard);
         }
         data.setDirty();
-        Comms.say(server, order.key.owner(), "failed", null);
+        Comms.report(server, order.key.maid(), RadioCue.FAILED, order.key.maid());
         pushState(owner);
         ServerPlayer issuer = failedIssuer == null ? null : server.getPlayerList().getPlayer(failedIssuer);
         if (issuer != null && !issuer.getUUID().equals(owner.getUUID())) {
@@ -753,6 +770,23 @@ public final class Orders {
     private record OrderKey(UUID team, UUID maid, UUID owner) {
     }
 
+    private static final class ArrivalBatch {
+        final UUID id = UUID.randomUUID();
+        final int size;
+        int arrived;
+
+        ArrivalBatch(int size) { this.size = size; }
+
+        void arrive(MinecraftServer server, UUID actor, boolean regroup) {
+            arrived++;
+            if (size > 1 && arrived == size) {
+                Comms.report(server, actor, regroup ? RadioCue.GROUP_REJOINED : RadioCue.GROUP_ARRIVED, id);
+            } else if (arrived == 1) {
+                Comms.report(server, actor, regroup ? RadioCue.REJOINED : RadioCue.ARRIVED, id);
+            }
+        }
+    }
+
     private static final class Order {
         private final OrderKey key;
         private UUID issuer;
@@ -765,6 +799,7 @@ public final class Orders {
         private String status = "follow";
         private double bestDistance = Double.MAX_VALUE;
         private int stalledTicks;
+        private ArrivalBatch batch = new ArrivalBatch(1);
         private PreviousState previous;
         private boolean previousCaptured;
         private int slot;

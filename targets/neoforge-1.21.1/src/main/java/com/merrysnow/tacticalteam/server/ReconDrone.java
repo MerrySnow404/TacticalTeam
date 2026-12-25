@@ -1,6 +1,7 @@
 package com.merrysnow.tacticalteam.server;
 
 import com.merrysnow.tacticalteam.core.ActionStat;
+import com.merrysnow.tacticalteam.core.RadioCue;
 import com.merrysnow.tacticalteam.TacticalTeamNeoForge121;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -138,6 +139,7 @@ public final class ReconDrone extends Entity {
         drone.entityData.set(PILOT, player.getId());
         if (!level.addFreshEntity(drone)) return false;
         FLIGHTS.put(player, drone);
+        Comms.report(player, RadioCue.LAUNCH);
         ActionStats.count(player, ActionStat.LAUNCH);
         FieldTraining.award(player, "flight");
         Survey.apply(player, "survey_stop");
@@ -199,12 +201,14 @@ public final class ReconDrone extends Entity {
     void recall() {
         if (seconds() == 0) return;
         entityData.set(SECONDS, 0);
+        Comms.report(pilot, RadioCue.RETURNING);
         pilot.displayClientMessage(Component.translatable("drone.tacticalteam.return"), true);
     }
 
     private void finish(boolean recovered) {
         if (isRemoved()) return;
         if (pilot != null) {
+            Comms.report(pilot, recovered ? RadioCue.HOME : RadioCue.OFFLINE);
             ActionStats.count(pilot, recovered ? ActionStat.RECOVERED : ActionStat.LOST);
             pilot.getCooldowns().addCooldown(TacticalTeamNeoForge121.DRONE_KIT.get(), kit().cooldown(recovered ? 40 + tickCount / 6 : 600));
             pilot.displayClientMessage(Component.translatable(recovered ? "drone.tacticalteam.home" : "drone.tacticalteam.lost"), true);
@@ -234,6 +238,7 @@ public final class ReconDrone extends Entity {
             return;
         }
         DroneKit kit = kit();
+        if (seconds() > 0 && tickCount == kit.duration() - 200) Comms.report(pilot, RadioCue.BATTERY);
         if (seconds() > 0 && (tickCount >= kit.duration() || tickCount - lastInput > 60 || camera(pilot) == null)) recall();
         if (seconds() > 0) {
             ActionStats.count(pilot, ActionStat.FLIGHT_TIME);
