@@ -134,6 +134,7 @@ public final class Downed {
         save(data, entries);
 
         float restored = (float) RescueTimer.restored(entity.getMaxHealth());
+        if (entity instanceof ServerPlayer player) ActionStats.count(player, com.merrysnow.tacticalteam.core.ActionStat.REVIVED);
         entity.setHealth(Math.max(HOLD_HEALTH, restored));
         entity.setSprinting(false);
         return true;
@@ -177,6 +178,7 @@ public final class Downed {
             return;
         }
         startDown(data, player, now);
+        ActionStats.count(player, com.merrysnow.tacticalteam.core.ActionStat.DOWN);
         event.setCanceled(true);
         hold(player);
     }

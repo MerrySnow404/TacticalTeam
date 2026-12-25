@@ -202,6 +202,7 @@ public final class Progress {
         String area = areaKey(player);
         MinecraftServer server = player.serverLevel().getServer();
         if (!AreaStore.recordArea(data.extra(), team.id(), area, server.overworld().getGameTime())) return;
+        data.stats().record(player.getUUID(), com.merrysnow.tacticalteam.core.ActionStat.AREA, 1);
         data.setDirty();
         for (UUID id : team.players()) {
             ServerPlayer member = server.getPlayerList().getPlayer(id);

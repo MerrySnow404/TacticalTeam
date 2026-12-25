@@ -17,6 +17,8 @@ public final class TeamBookScreen extends ApricityScreen {
     private final List<Runnable> actions = new ArrayList<>();
     private Element panel;
     private CompoundTag state;
+    private static final int STATS = 4;
+    private final TabletStats stats = new TabletStats();
     private int page;
     private String previous = "", pending = "";
     private boolean dirty = true;
@@ -71,6 +73,7 @@ public final class TeamBookScreen extends ApricityScreen {
             case 0 -> t("小队编成", "Roster");
             case 1 -> t("共享地图", "Field map");
             case 2 -> t("协作信号", "Coordination");
+            case STATS -> I18n.get("tt.manual.stats");
             default -> t("指挥设置", "Settings");
         };
     }
@@ -85,6 +88,11 @@ public final class TeamBookScreen extends ApricityScreen {
         hints.move(x, y);
     }
 
+    @Override public void removed() {
+        hints.hide();
+        super.removed();
+    }
+
     private net.minecraft.locale.Language renderedLanguage;
 
     @Override public void render(GuiGraphics g, int x, int y, float partial) {
@@ -94,16 +102,22 @@ public final class TeamBookScreen extends ApricityScreen {
             var language = net.minecraft.locale.Language.getInstance();
             boolean newPanel = list != panel;
             if (list != null && (newPanel || language != renderedLanguage)) {
+                hints.hide();
                 renderedLanguage = language;
                 panel = list;
                 previous = lastChart = "";
                 dirty = true;
                 if (newPanel) {
+                    stats.bind(doc, () -> {
+                        panel.setScrollTop(0);
+                        dirty = true;
+                    });
                     doc.getElementById("back").addEventListener("click", e -> onClose());
                     doc.getElementById("manual").addEventListener("click", e -> manual(switch (page) {
                         case 1 -> "map";
                         case 2 -> "sync";
                         case 3 -> "settings";
+                        case STATS -> "stats";
                         default -> state.getString("team").isEmpty() ? "start" : "roster";
                     }));
                     doc.getElementById("airHelp").addEventListener("click", e -> manual("drone"));
@@ -121,13 +135,13 @@ public final class TeamBookScreen extends ApricityScreen {
                         if (current == FlightAction.LAUNCH || current == FlightAction.COOLDOWN) minecraft.setScreen(new DroneBench(this));
                     });
                 }
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i <= STATS; i++) {
                     int n = i;
                     Element tab = doc.getElementById("tab"+i);
                     tab.setTextContent("0"+(i+1)+"   "+title(i));
                     if (!newPanel) continue;
                     tab.addEventListener("click", e -> {
-                        if (n != 0 && state.getString("team").isEmpty()) {
+                        if (n != 0 && n != STATS && state.getString("team").isEmpty()) {
                             doc.getElementById("feedback").setTextContent(I18n.get("tt.empty.locked"));
                             return;
                         }
@@ -155,7 +169,7 @@ public final class TeamBookScreen extends ApricityScreen {
         if (doc != null && !doc.isDisposed() && panel != null && state != null && minecraft.player != null) {
             if (page == 0 && !state.getString("team").isEmpty()) visuals.portraits(g, doc, panel, minecraft);
             if (page == 1 && !state.getString("team").isEmpty()) visuals.terrain(doc, map, minecraft);
-            hints.draw(g, doc);
+            hints.update(doc);
         }
     }
 
@@ -215,16 +229,19 @@ public final class TeamBookScreen extends ApricityScreen {
 
     private void paint(Document d) {
         boolean inTeam = !state.getString("team").isEmpty();
-        if (!inTeam && !state.isEmpty()) {
+        boolean statistics = page == STATS;
+        if (!statistics && !inTeam && !state.isEmpty()) {
             if (page != 0) panel.setScrollTop(0);
             page = 0;
         }
         boolean field = inTeam && page == 1;
         boolean deck = inTeam && page == 0;
-        d.getElementById("side").setAttribute("class", field || deck ? "hidden" : "");
+        d.getElementById("side").setAttribute("class", field || deck || statistics ? "hidden" : "");
         d.getElementById("field").setAttribute("class", field ? "" : "hidden");
-        panel.setAttribute("class", field ? "panel waypoints" : deck ? "panel deck" : page == 3 ? "panel settings" : "panel");
-        if (!field && !deck) visuals.instrument(d, state, page);
+        d.getElementById("statTags").setClassName(statistics ? "" : "hidden");
+        d.getElementById("statHead").setClassName(statistics ? "statHead" : "hidden");
+        panel.setAttribute("class", statistics ? "panel statsList" : field ? "panel waypoints" : deck ? "panel deck" : page == 3 ? "panel settings" : "panel");
+        if (!field && !deck && !statistics) visuals.instrument(d, state, page);
         d.getElementById("brand").setTextContent(I18n.get("item.tacticalteam.tactical_tablet"));
         d.getElementById("hudMode").setTextContent("HUD  /  " + I18n.get("tt.hud.value." + HudOptions.MODE.value()));
         boolean bench = flight == FlightAction.LAUNCH || flight == FlightAction.COOLDOWN;
@@ -257,10 +274,11 @@ public final class TeamBookScreen extends ApricityScreen {
         d.getElementById("scope").setTextContent(inTeam ? t("指挥  /  ", "Scope  /  ") + scope : "");
         if (field) plot(d);
         if (!inTeam || readOnly()) pending = "";
-        for (int i=0; i<4; i++) {
-            String style = i == page ? "tab active" : inTeam ? "tab" : "tab locked";
+        for (int i = 0; i <= STATS; i++) {
+            boolean locked = !inTeam && i != 0 && i != STATS;
+            String style = i == page ? "tab active" : locked ? "tab locked" : "tab";
             d.getElementById("tab"+i).setAttribute("class", style);
-            d.getElementById("tab"+i).setAttribute("data-tip", !inTeam && i != 0 ? "locked" : "");
+            d.getElementById("tab"+i).setAttribute("data-tip", locked ? "locked" : "");
         }
         d.getElementById("title").setTextContent(title(page));
         d.getElementById("players").setTextContent(inTeam ? rows("players").size()+t(" 人", " P") : "");
@@ -281,13 +299,15 @@ public final class TeamBookScreen extends ApricityScreen {
         d.getElementById("feedback").setTextContent(readOnly() ? feedback("spectator") :
                 !pending.isEmpty() ? t("再次点击以确认操作", "Click again to confirm") :
                 showHint ? hint : feedback(result));
-        boolean speaking = !displayedLesson.isEmpty() && !readOnly() && pending.isEmpty() && (result.isEmpty() || "ok".equals(result));
+        if (statistics) d.getElementById("feedback").setTextContent(t("本存档个人累计 · 换队后保留", "Personal totals in this world · Kept across squads"));
+        boolean speaking = !statistics && !displayedLesson.isEmpty() && !readOnly() && pending.isEmpty() && (result.isEmpty() || "ok".equals(result));
         d.getElementById("coords").setClassName(speaking ? "hidden" : "");
         d.getElementById("feedback").setClassName(speaking ? "dialogue" : "");
         if (speaking) d.getElementById("feedback").setTextContent(displayedLesson);
         actions.clear();
         String html;
         if (state.isEmpty()) html = label(I18n.get("tt.empty.state"));
+        else if (statistics) html = stats.rows(d, state.getCompound("operations"), minecraft.getLanguageManager().getSelected().startsWith("zh_"));
         else if (!inTeam) {
             String guide = readOnly() ? I18n.get("tt.empty.locked") : invited
                     ? I18n.get("tt.empty.invited", (remaining + 19) / 20) : I18n.get("tt.empty.guide");
@@ -306,7 +326,7 @@ public final class TeamBookScreen extends ApricityScreen {
         };
         if (previous.equals(html)) return;
         previous = html;
-        double scroll = panel.getScrollTop();
+        double scroll = panel.getTargetScrollTop();
         panel.setInnerHTML(html);
         panel.setScrollTop(scroll);
         for (int i=0; i<actions.size(); i++) {

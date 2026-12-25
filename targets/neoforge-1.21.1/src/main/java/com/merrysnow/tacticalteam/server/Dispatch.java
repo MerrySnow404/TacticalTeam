@@ -49,6 +49,10 @@ public final class Dispatch {
         if (server.getPlayerList().getPlayer(player.getUUID()) != player) {
             return;
         }
+        if ("wheel_open".equals(action)) {
+            TeamData.get(server).stats().wheel(player, server.getTickCount());
+            return;
+        }
         if ("cease".equals(action) || "cease_all".equals(action)) {
             String result = player.isSpectator() ? "spectator" : GunnerDuty.apply(player, action, target, value);
             Feedback feedback = new Feedback(action, result, ++sequence);
@@ -115,7 +119,10 @@ public final class Dispatch {
         } else {
             result = RosterActions.apply(player, action, target, value);
         }
-        if ("ok".equals(result)) FieldTraining.completed(player, action, target);
+        if ("ok".equals(result)) {
+            ActionStats.completed(player, action, value);
+            FieldTraining.completed(player, action, target);
+        }
         Feedback feedback = new Feedback(label(action), result == null ? "error" : result, ++sequence);
         FEEDBACK.put(player.getUUID(), feedback);
         push(player, feedback);
@@ -134,6 +141,7 @@ public final class Dispatch {
         Signals.tick(server);
         Comms.tick(server);
         Progress.tick(server);
+        TeamData.get(server).stats().tick(server);
         if (server.getTickCount() % SNAPSHOT_INTERVAL != 0) {
             return;
         }
@@ -151,6 +159,7 @@ public final class Dispatch {
             return;
         }
         Aid.onHelperDamaged(event.getEntity());
+        TeamData.get(event.getEntity().getServer()).stats().damage(event.getEntity(), event.getSource(), event.getNewDamage());
     }
 
     @SubscribeEvent
@@ -159,6 +168,7 @@ public final class Dispatch {
             FEEDBACK.remove(player.getUUID());
             WINDOWS.remove(player.getUUID());
             FieldTraining.logout(player.getUUID());
+            TeamData.get(player.serverLevel().getServer()).stats().logout(player.getUUID());
             GunnerDuty.invalidate(player);
             Aid.onLogout(player);
         }
@@ -198,6 +208,7 @@ public final class Dispatch {
         Aid.describe(player, packet);
         Comms.describe(player, packet);
         FieldTraining.describe(player, packet);
+        TeamData.get(player.serverLevel().getServer()).stats().describe(player.getUUID(), packet);
         if (feedback != null) {
             packet.putString("result", feedback.result());
             packet.putString("action", feedback.action());

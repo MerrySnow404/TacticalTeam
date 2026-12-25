@@ -104,7 +104,11 @@ public final class CommandWheel extends ApricityScreen {
             while (WHEEL.consumeClick()) { }
         }
         if (mc.screen != null) return;
-        if (WHEEL.consumeClick() && !vehicleBinding(mc, WHEEL)) mc.setScreen(new CommandWheel());
+        if (WHEEL.consumeClick() && !vehicleBinding(mc, WHEEL)) {
+            CommandWheel wheel = new CommandWheel();
+            mc.setScreen(wheel);
+            if (mc.screen == wheel) TeamWire.send("wheel_open", null, "");
+        }
     }
 
     private static boolean vehicleBinding(Minecraft mc, KeyMapping action) {

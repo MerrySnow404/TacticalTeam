@@ -14,7 +14,7 @@ header { position:absolute; left:97px; top:32px; height:41px; width:809px; gap:1
 #alert { color:#ff9277; font-weight:bold }
 nav { position:absolute; left:54px; top:89px; gap:5px }
 button { padding:7px 11px; border:1px solid #466174; border-radius:3px; background:#233948; color:#e0f1fa; font-size:15px; white-space:nowrap; transition:background-color 100ms,color 100ms }
-.tab { width:209px; height:37px; padding:7px 0 0; font-size:16px; background:#142733; border:0; border-bottom:2px solid #385364 }
+.tab { width:166px; height:37px; padding:7px 0 0; font-size:16px; background:#142733; border:0; border-bottom:2px solid #385364 }
 .active { color:#081015; background:#ffc342; font-weight:bold; border-color:#fff1aa }
 .tab.active { color:#ffda75; background:linear-gradient(0deg,#624a1e,#1b252d); border-bottom:3px solid #ffc342 }
 .danger { color:#ffac91; background:#432823 }
@@ -112,13 +112,31 @@ footer { position:absolute; left:54px; top:464px; width:852px; height:44px; gap:
 .entry { background:#14232e; padding:7px 10px; margin-bottom:4px; border-left:3px solid #ffc328 }
 .entry .bar { background:#14232e; padding:0; height:28px; font-size:15px; color:#eef6fa }
 .entry button { padding:5px 8px; font-size:14px }
+#statTitle { font-weight:bold; color:#ffda75; font-size:15px; height:27px }
+#statTags button { width:158px; height:27px; padding:3px 10px; margin-bottom:3px; text-align:left; font-size:14px; border:0; border-left:3px solid #466174 }
+#statTags .active { border-color:#fff1aa }
+.statHead,.statRow { display:flex; align-items:center; gap:12px; padding:0 12px; font-size:14px; border-left:3px solid #395769 }
+.statHead { position:absolute; left:247px; top:139px; width:658px; height:30px; background:#1a3444; color:#9adaff; font-weight:bold; border-color:#7dd5ff }
+.panel.statsList { top:173px; height:276px }
+.statRow { height:28px; margin-bottom:2px; background:#111f2af7 }
+.statRow span { pointer-events:none }
+.statRow:hover { border-color:#ffc328; background:#233b4b }
+.statTag { width:112px; color:#9adaff }
+.statValues { width:168px; text-align:right; white-space:nowrap }
+.statRow .statValues { color:#ffda75; font-weight:bold }
+#tabletHint { position:absolute; z-index:100; pointer-events:none; width:386px; padding:9px 12px; background:#091721fa; border:1px solid #567589; border-left:3px solid #ffc342; box-shadow:2px 3px 6px #00000055; color:#e2f4ff; font-size:16px; line-height:23px; white-space:pre-line; word-break:normal }
 .hidden { display:none }
 </style></head>
 <body><main>
 <header><span id="brand"></span><button id="manual" data-tip="help"></button><span class="serial"></span><button id="airHelp" class="hidden">!</button><button id="bench" class="hidden"></button><button id="flight" class="hidden"></button><span id="alert"></span><span id="players"></span><span id="maids"></span><span id="badges"></span></header>
-<nav><button class="tab" id="tab0"></button><button class="tab" id="tab1"></button><button class="tab" id="tab2"></button><button class="tab" id="tab3"></button></nav>
+<nav><button class="tab" id="tab0"></button><button class="tab" id="tab1"></button><button class="tab" id="tab2"></button><button class="tab" id="tab3"></button><button class="tab" id="tab4"></button></nav>
+<aside id="statTags" class="hidden"><div id="statTitle"></div>
+<button id="tagALL"></button><button id="tagSQUAD"></button><button id="tagCOMMAND"></button><button id="tagRECON"></button><button id="tagSYNC"></button><button id="tagCOMBAT"></button><button id="tagMEDICAL"></button><button id="tagVEHICLE"></button><button id="tagDRONE"></button>
+</aside>
+<div id="statHead" class="hidden"><span class="statTag" id="category"></span><span class="name" id="metric"></span><span class="statValues" id="totals"></span></div>
 <aside id="side"><div id="title"></div><canvas id="instrument" width="156" height="170"></canvas><div id="formation"></div><div id="scope"></div></aside>
 <div id="field" class="hidden"><div class="bar"><span id="bearing" class="name"></span><button id="scale" data-tip="scale"></button></div><div id="chart"><canvas id="surface" width="488" height="238"></canvas><div id="pins"></div></div><div class="legend" id="legend"></div></div>
 <div id="list" class="panel"></div>
 <footer><div id="feedback"></div><span id="coords"></span><button id="hudMode" data-tip="hud"></button><button id="back"></button></footer>
+<div id="tabletHint" class="hidden"></div>
 </main></body></html>

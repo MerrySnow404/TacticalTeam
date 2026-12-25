@@ -337,6 +337,7 @@ public final class Orders {
             order.stalledTicks = 0;
             roster.award(order.key.owner(), 1);
             FieldTraining.award(owner, "arrive");
+            data.stats().record(owner.getUUID(), com.merrysnow.tacticalteam.core.ActionStat.ARRIVE, 1);
             data.setDirty();
             Comms.say(server, order.key.owner(), "arrived", null);
             changed = true;
@@ -391,6 +392,7 @@ public final class Orders {
                 state.remove(maidId);
             }
             state.followStatus.put(maidId, "arrived");
+            data.stats().record(owner.getUUID(), com.merrysnow.tacticalteam.core.ActionStat.RALLY_ARRIVE, 1);
             Movement.step(maid, owner, null, true, guard);
             data.setDirty();
             Comms.say(server, order.key.owner(), "arrived", null);

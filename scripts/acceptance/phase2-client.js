@@ -26,7 +26,8 @@
     for (var i = 0; i < overlays.size(); i++) report.hud.push(inspect(overlays.get(i), 'hud'));
     if (report.screen.indexOf('TeamBookScreen') >= 0) {
         var doc = mc.screen.getLinkedDocument();
-        for (var j = 0; j < 4; j++) report.tabs.push(inspect(doc, 'tab' + j));
+        for (var j = 0; j < 5; j++) report.tabs.push(inspect(doc, 'tab' + j));
+        report.stats = inspect(doc, 'statTitle');
         report.list = inspect(doc, 'list');
         report.feedback = inspect(doc, 'feedback');
     }

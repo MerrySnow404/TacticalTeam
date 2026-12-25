@@ -1,5 +1,6 @@
 package com.merrysnow.tacticalteam.server;
 
+import com.merrysnow.tacticalteam.core.ActionStat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.merrysnow.tacticalteam.core.RescueTimer;
 import com.merrysnow.tacticalteam.core.Roster;
@@ -274,7 +275,10 @@ public final class Aid {
         }
         if (Downed.revive(living)) {
             roster.award(team.leader(), 2);
-            if (helper instanceof ServerPlayer rescuer) FieldTraining.award(rescuer, "rescue");
+            if (helper instanceof ServerPlayer rescuer) {
+                ActionStats.count(rescuer, living instanceof ServerPlayer ? ActionStat.SAVED_PLAYER : ActionStat.SAVED_MAID);
+                FieldTraining.award(rescuer, "rescue");
+            } else data.stats().record(rescue.owner, ActionStat.MAID_SAVE, 1);
             data.setDirty();
             if (helper instanceof LivingEntity helperLiving) {
                 celebrate(helperLiving, living);

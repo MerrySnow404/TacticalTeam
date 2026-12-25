@@ -22,6 +22,9 @@ public final class TeamData extends SavedData {
     private final Roster roster = new Roster();
     private final CompoundTag extra = new CompoundTag();
     private CompoundTag foreignData;
+    private final ActionStats stats = new ActionStats(this);
+
+    ActionStats stats() { return stats; }
 
     public TeamData() {
     }

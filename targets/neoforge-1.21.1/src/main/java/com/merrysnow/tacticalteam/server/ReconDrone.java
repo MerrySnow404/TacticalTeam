@@ -1,5 +1,6 @@
 package com.merrysnow.tacticalteam.server;
 
+import com.merrysnow.tacticalteam.core.ActionStat;
 import com.merrysnow.tacticalteam.TacticalTeamNeoForge121;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -137,6 +138,7 @@ public final class ReconDrone extends Entity {
         drone.entityData.set(PILOT, player.getId());
         if (!level.addFreshEntity(drone)) return false;
         FLIGHTS.put(player, drone);
+        ActionStats.count(player, ActionStat.LAUNCH);
         FieldTraining.award(player, "flight");
         Survey.apply(player, "survey_stop");
         drone.playSound(SoundEvents.TRIDENT_RETURN, 0.5F, 1.7F);
@@ -203,6 +205,7 @@ public final class ReconDrone extends Entity {
     private void finish(boolean recovered) {
         if (isRemoved()) return;
         if (pilot != null) {
+            ActionStats.count(pilot, recovered ? ActionStat.RECOVERED : ActionStat.LOST);
             pilot.getCooldowns().addCooldown(TacticalTeamNeoForge121.DRONE_KIT.get(), kit().cooldown(recovered ? 40 + tickCount / 6 : 600));
             pilot.displayClientMessage(Component.translatable(recovered ? "drone.tacticalteam.home" : "drone.tacticalteam.lost"), true);
         }
@@ -232,7 +235,10 @@ public final class ReconDrone extends Entity {
         }
         DroneKit kit = kit();
         if (seconds() > 0 && (tickCount >= kit.duration() || tickCount - lastInput > 60 || camera(pilot) == null)) recall();
-        if (seconds() > 0) systems.tick(this, pilot, zoom);
+        if (seconds() > 0) {
+            ActionStats.count(pilot, ActionStat.FLIGHT_TIME);
+            systems.tick(this, pilot, zoom);
+        }
         if (isRemoved()) return;
         if (seconds() == 0) {
             returnHome();
@@ -243,7 +249,10 @@ public final class ReconDrone extends Entity {
         if (tickCount - lastInput > 8) return;
         Vec3 before = position();
         fly(DroneFlight.motion(keys, getYRot()).scale(kit.speed() / DroneFlight.SPEED));
-        if (!position().equals(before)) trail.push(before);
+        if (!position().equals(before)) {
+            trail.push(before);
+            ActionStats.add(pilot, ActionStat.FLIGHT_DISTANCE, Math.round(position().distanceTo(before) * ActionStat.Unit.DISTANCE.scale));
+        }
     }
 
     private void returnHome() {

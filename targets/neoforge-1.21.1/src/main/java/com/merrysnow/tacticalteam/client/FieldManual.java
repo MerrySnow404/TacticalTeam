@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 
 final class FieldManual extends ApricityScreen {
-    private static final List<String> TOPICS = List.of("start", "roster", "orders", "map", "sync", "support", "drone", "settings");
+    private static final List<String> TOPICS = List.of("start", "roster", "orders", "map", "sync", "support", "drone", "settings", "stats");
     private final TeamBookScreen tablet;
     private String chapter;
     private Element linked;
@@ -87,7 +87,7 @@ final class FieldManual extends ApricityScreen {
         }
         String prefix = "tt.manual." + chapter;
         doc.getElementById("title").setTextContent(text(prefix));
-        doc.getElementById("folio").setTextContent("0" + (TOPICS.indexOf(chapter) + 1) + "    /    08");
+        doc.getElementById("folio").setTextContent("0" + (TOPICS.indexOf(chapter) + 1) + "    /    0" + TOPICS.size());
         for (int i = 1; i <= 6; i++) doc.getElementById("line" + i).setTextContent(text(prefix + "." + i));
         doc.getElementById("article").setScrollTop(0);
     }

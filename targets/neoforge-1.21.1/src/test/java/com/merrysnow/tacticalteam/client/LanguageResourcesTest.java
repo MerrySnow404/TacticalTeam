@@ -84,11 +84,39 @@ class LanguageResourcesTest {
     }
 
     @Test
+    void tabletHintKeepsChineseUnitsAndPunctuationTogether() throws IOException {
+        var chinese = translations("zh_cn");
+        String example = chinese.get("tt.hover.stats.co_attack");
+        String wrapped = TabletHints.balance(example, s -> s.chars().map(c -> c < 256 ? 8 : 16).sum());
+        assertTrue(wrapped.contains("5\u00a0秒"));
+        assertTrue(wrapped.contains("1\u00a0次"));
+        assertTrue(wrapped.lines().count() > 1);
+        assertTrue(wrapped.lines().allMatch(line -> line.length() >= 8 && !line.matches("^[。，；：！？].*")), wrapped);
+        String english = translations("en_us").get("tt.hover.stats.co_attack");
+        assertEquals(english, TabletHints.balance(english, s -> s.length() * 8));
+    }
+
+    @Test
+    void everyStatHasItsOwnHoverExplanation() throws IOException {
+        for (String language : new String[]{"en_us", "zh_cn"}) {
+            var values = translations(language);
+            var descriptions = new java.util.HashSet<String>();
+            for (var stat : com.merrysnow.tacticalteam.core.ActionStat.values()) {
+                String key = "tt.hover." + TabletStats.tipId(stat);
+                String text = values.get(key);
+                assertNotNull(text, key);
+                assertTrue(descriptions.add(text), key);
+                assertNotEquals(language.equals("zh_cn") ? stat.cn : stat.en, text, key);
+            }
+        }
+    }
+
+    @Test
     void fieldManualCoversEveryChapterAndKeepsBindings() throws IOException {
         var english = translations("en_us");
         var chinese = translations("zh_cn");
         Pattern binding = Pattern.compile("\\{[a-z]+}");
-        for (String topic : "start roster orders map sync support drone settings".split(" ")) {
+        for (String topic : "start roster orders map sync support drone settings stats".split(" ")) {
             String prefix = "tt.manual." + topic;
             assertTrue(english.containsKey(prefix));
             for (int i = 1; i <= 6; i++) assertTrue(english.containsKey(prefix + "." + i));

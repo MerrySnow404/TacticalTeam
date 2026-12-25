@@ -16,6 +16,7 @@ public final class FieldTraining {
 
     static void open(ServerPlayer player) {
         if (!player.isHolding(TacticalTeamNeoForge121.TABLET.get()) || !player.isAlive()) return;
+        ActionStats.count(player, com.merrysnow.tacticalteam.core.ActionStat.TABLET_OPEN);
         if (award(player, "open") && TeamData.get(player.getServer()).roster().team(player.getUUID()) == null) {
             pending.put(player.getUUID(), new Line("open", ""));
         }

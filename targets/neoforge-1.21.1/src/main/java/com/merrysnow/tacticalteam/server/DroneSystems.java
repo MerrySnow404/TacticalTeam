@@ -1,5 +1,6 @@
 package com.merrysnow.tacticalteam.server;
 
+import com.merrysnow.tacticalteam.core.ActionStat;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -79,6 +80,7 @@ final class DroneSystems {
             }
             if (centered && !observed.containsKey(mob.getUUID()) && observed.size() < 16) {
                 observed.put(mob.getUUID(), now + 1200);
+                ActionStats.count(pilot, ActionStat.CONTACT);
                 Markers.discover(pilot, mob);
             }
         }
@@ -148,6 +150,7 @@ final class DroneSystems {
             }
             default -> { return; }
         }
+        if (module == DroneKit.Module.MEDIC) ActionStats.count(pilot, ActionStat.MEDIC);
         drone.spent();
     }
 }
