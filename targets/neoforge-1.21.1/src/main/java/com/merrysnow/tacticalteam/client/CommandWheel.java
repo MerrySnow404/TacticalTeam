@@ -24,7 +24,7 @@ import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid = "tacticalteam", value = Dist.CLIENT)
 public final class CommandWheel extends ApricityScreen {
     private static final String CATEGORY = "key.categories.tacticalteam";
-    private static final KeyMapping WHEEL = new KeyMapping("key.tacticalteam.wheel", GLFW.GLFW_KEY_G, CATEGORY);
+    static final KeyMapping WHEEL = new KeyMapping("key.tacticalteam.wheel", GLFW.GLFW_KEY_G, CATEGORY);
     static final KeyMapping MARK = new KeyMapping("key.tacticalteam.mark", GLFW.GLFW_KEY_V, CATEGORY);
     static final KeyMapping READY = new KeyMapping("key.tacticalteam.ready", GLFW.GLFW_KEY_B, CATEGORY);
     private static final String[] ACTIONS = {"go", "guard", "regroup", "hold"};
@@ -73,8 +73,11 @@ public final class CommandWheel extends ApricityScreen {
     @SubscribeEvent
     public static void tabletTip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
         if (event.getItemStack().is(TacticalTeamNeoForge121.TABLET.get())) {
-            event.getToolTip().add(Component.translatable("tt.tablet.tip", Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage())
+            var lines = event.getToolTip();
+            lines.add(Component.translatable("tt.item.tablet").withStyle(net.minecraft.ChatFormatting.AQUA));
+            lines.add(Component.translatable("tt.tablet.tip", Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage())
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
+            lines.add(Component.literal(FieldManual.text("tt.item.book")).withStyle(net.minecraft.ChatFormatting.GOLD));
         }
     }
 

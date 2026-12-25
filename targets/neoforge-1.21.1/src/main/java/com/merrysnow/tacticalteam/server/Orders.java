@@ -336,6 +336,7 @@ public final class Orders {
             order.anchorPending = false;
             order.stalledTicks = 0;
             roster.award(order.key.owner(), 1);
+            FieldTraining.arrived(owner, maid.getName().getString());
             data.setDirty();
             Comms.say(server, order.key.owner(), "arrived", null);
             changed = true;

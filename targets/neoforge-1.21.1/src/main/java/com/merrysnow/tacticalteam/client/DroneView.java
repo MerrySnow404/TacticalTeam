@@ -46,10 +46,15 @@ public final class DroneView {
 
     @SubscribeEvent public static void tooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
         if (event.getItemStack().is(TacticalTeamNeoForge121.DRONE_KIT.get())) {
-            event.getToolTip().add(net.minecraft.network.chat.Component.translatable("drone.tacticalteam.tip",
-                    Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage(),
-                    Minecraft.getInstance().options.keyShift.getTranslatedKeyMessage())
+            var kit = DroneKit.read(event.getItemStack());
+            var lines = event.getToolTip();
+            lines.add(net.minecraft.network.chat.Component.translatable("tt.item.drone").withStyle(net.minecraft.ChatFormatting.AQUA));
+            lines.add(net.minecraft.network.chat.Component.translatable("tt.item.stats", kit.duration() / 20, kit.range(),
+                    net.minecraft.network.chat.Component.translatable("drone.tacticalteam.slot." + kit.module().ordinal()))
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
+            lines.add(net.minecraft.network.chat.Component.translatable("drone.tacticalteam.tip",
+                    Minecraft.getInstance().options.keyUse.getTranslatedKeyMessage()).withStyle(net.minecraft.ChatFormatting.GRAY));
+            lines.add(net.minecraft.network.chat.Component.literal(FieldManual.text("tt.item.bench")).withStyle(net.minecraft.ChatFormatting.GOLD));
         }
     }
 

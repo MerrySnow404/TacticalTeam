@@ -70,7 +70,11 @@ aside { position:absolute; left:54px; top:139px; width:178px; height:310px; back
 .center { padding:0 20px 23px; background:#12222d }
 .center button { padding:10px 15px }
 footer { position:absolute; left:54px; top:464px; width:852px; height:44px; gap:15px }
+#manual,.help { color:#ffda75; border-color:#95753e; background:#322b1d; padding:5px 10px; font-weight:bold }
+.help { padding:2px 10px; margin-left:10px }
+#manual:hover,.help:hover { background:#ffcf64; color:#132631 }
 #feedback { flex:1; color:#ffda72; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#feedback.dialogue { flex:none; width:568px; height:42px; white-space:normal; overflow:visible; text-overflow:clip; color:#ade4ff; font-weight:bold; font-size:15px; line-height:20px }
 #coords { font-size:14px; color:#b6ced9 }
 #back,#hudMode { padding:6px 10px; font-size:14px }
 #field { position:absolute; left:54px; top:139px; width:488px; height:310px; background:#132631 }
@@ -111,10 +115,10 @@ footer { position:absolute; left:54px; top:464px; width:852px; height:44px; gap:
 .hidden { display:none }
 </style></head>
 <body><main>
-<header><span id="brand"></span><span class="serial">TT  /  FIELD OS</span><button id="bench" class="hidden"></button><button id="flight" class="hidden"></button><span id="alert"></span><span id="players"></span><span id="maids"></span><span id="badges"></span></header>
+<header><span id="brand"></span><button id="manual" data-tip="help"></button><span class="serial"></span><button id="airHelp" class="hidden">!</button><button id="bench" class="hidden"></button><button id="flight" class="hidden"></button><span id="alert"></span><span id="players"></span><span id="maids"></span><span id="badges"></span></header>
 <nav><button class="tab" id="tab0"></button><button class="tab" id="tab1"></button><button class="tab" id="tab2"></button><button class="tab" id="tab3"></button></nav>
 <aside id="side"><div id="title"></div><canvas id="instrument" width="156" height="170"></canvas><div id="formation"></div><div id="scope"></div></aside>
-<div id="field" class="hidden"><div class="bar"><span id="bearing" class="name"></span><button id="scale"></button></div><div id="chart"><canvas id="surface" width="488" height="238"></canvas><div id="pins"></div></div><div class="legend" id="legend"></div></div>
+<div id="field" class="hidden"><div class="bar"><span id="bearing" class="name"></span><button id="scale" data-tip="scale"></button></div><div id="chart"><canvas id="surface" width="488" height="238"></canvas><div id="pins"></div></div><div class="legend" id="legend"></div></div>
 <div id="list" class="panel"></div>
-<footer><div id="feedback"></div><span id="coords"></span><button id="hudMode"></button><button id="back"></button></footer>
+<footer><div id="feedback"></div><span id="coords"></span><button id="hudMode" data-tip="hud"></button><button id="back"></button></footer>
 </main></body></html>

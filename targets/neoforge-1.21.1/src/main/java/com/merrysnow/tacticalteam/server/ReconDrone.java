@@ -137,6 +137,7 @@ public final class ReconDrone extends Entity {
         drone.entityData.set(PILOT, player.getId());
         if (!level.addFreshEntity(drone)) return false;
         FLIGHTS.put(player, drone);
+        FieldTraining.award(player, "flight");
         Survey.apply(player, "survey_stop");
         drone.playSound(SoundEvents.TRIDENT_RETURN, 0.5F, 1.7F);
         return true;

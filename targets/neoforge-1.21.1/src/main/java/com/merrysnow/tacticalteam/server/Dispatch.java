@@ -79,6 +79,11 @@ public final class Dispatch {
             return;
         }
 
+        if ("tablet_open".equals(action)) {
+            FieldTraining.open(player);
+            refresh(player);
+            return;
+        }
         String result;
         if ("refresh".equals(action)) {
             result = "ok";
@@ -110,6 +115,7 @@ public final class Dispatch {
         } else {
             result = RosterActions.apply(player, action, target, value);
         }
+        if ("ok".equals(result)) FieldTraining.completed(player, action, target);
         Feedback feedback = new Feedback(label(action), result == null ? "error" : result, ++sequence);
         FEEDBACK.put(player.getUUID(), feedback);
         push(player, feedback);
@@ -152,6 +158,7 @@ public final class Dispatch {
         if (event.getEntity() instanceof ServerPlayer player) {
             FEEDBACK.remove(player.getUUID());
             WINDOWS.remove(player.getUUID());
+            FieldTraining.logout(player.getUUID());
             GunnerDuty.invalidate(player);
             Aid.onLogout(player);
         }
@@ -190,6 +197,7 @@ public final class Dispatch {
         Signals.describe(player, packet);
         Aid.describe(player, packet);
         Comms.describe(player, packet);
+        FieldTraining.describe(player, packet);
         if (feedback != null) {
             packet.putString("result", feedback.result());
             packet.putString("action", feedback.action());
@@ -216,6 +224,7 @@ public final class Dispatch {
 
     private static void clear() {
         boundServer = null;
+        FieldTraining.clear();
         sequence = 0L;
         FEEDBACK.clear();
         WINDOWS.clear();

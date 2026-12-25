@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "tacticalteam:recon_drone"
+    },
+    "title": {
+      "translate": "tt.field.drone"
+    },
+    "description": {
+      "translate": "tt.field.drone.desc"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "tacticalteam:recon_drone"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "tacticalteam:field/root"
+}

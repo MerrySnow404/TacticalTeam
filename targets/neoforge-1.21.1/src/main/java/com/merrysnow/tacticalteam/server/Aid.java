@@ -274,6 +274,7 @@ public final class Aid {
         }
         if (Downed.revive(living)) {
             roster.award(team.leader(), 2);
+            if (helper instanceof ServerPlayer rescuer) FieldTraining.award(rescuer, "rescue");
             data.setDirty();
             if (helper instanceof LivingEntity helperLiving) {
                 celebrate(helperLiving, living);

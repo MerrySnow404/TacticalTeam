@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "tacticalteam:tactical_tablet"
+    },
+    "title": {
+      "translate": "tt.field.root"
+    },
+    "description": {
+      "translate": "tt.field.root.desc"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "tacticalteam:tactical_tablet",
+      "tacticalteam:recon_drone"
+    ]
+  }
+}

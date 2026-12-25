@@ -23,9 +23,7 @@ class LanguageResourcesTest {
 
     private static Map<String, String> translations(String language) throws IOException {
         Map<String, String> all = new HashMap<>();
-        for (String namespace : new String[]{"tacticalteam", "tacticalteam_crew", "tacticalteam_feedback", "tacticalteam_drone", "tacticalteam_tablet"}) {
-            readLanguage("/assets/" + namespace + "/lang/" + language + ".json", all);
-        }
+        readLanguage("/assets/tacticalteam/lang/" + language + ".json", all);
         return all;
     }
 
@@ -83,6 +81,24 @@ class LanguageResourcesTest {
         english.forEach((key, text) -> assertEquals(
                 PLACEHOLDER.matcher(text).results().map(MatchResult::group).sorted().toList(),
                 PLACEHOLDER.matcher(chinese.get(key)).results().map(MatchResult::group).sorted().toList(), key));
+    }
+
+    @Test
+    void fieldManualCoversEveryChapterAndKeepsBindings() throws IOException {
+        var english = translations("en_us");
+        var chinese = translations("zh_cn");
+        Pattern binding = Pattern.compile("\\{[a-z]+}");
+        for (String topic : "start roster orders map sync support drone settings".split(" ")) {
+            String prefix = "tt.manual." + topic;
+            assertTrue(english.containsKey(prefix));
+            for (int i = 1; i <= 6; i++) assertTrue(english.containsKey(prefix + "." + i));
+        }
+        for (String lesson : "start open map team bind arrive mark pulse support drone".split(" ")) {
+            assertTrue(english.containsKey("tt.lesson." + lesson));
+        }
+        english.forEach((key, text) -> assertEquals(
+                binding.matcher(text).results().map(MatchResult::group).sorted().toList(),
+                binding.matcher(chinese.get(key)).results().map(MatchResult::group).sorted().toList(), key));
     }
 
     @Test

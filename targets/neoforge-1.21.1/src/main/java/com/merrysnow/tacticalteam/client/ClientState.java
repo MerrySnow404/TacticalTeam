@@ -16,6 +16,7 @@ public final class ClientState {
             return;
         }
         latest = snapshot.copy();
+        if (snapshot.contains("lesson")) FieldDialogue.show(snapshot);
     }
 
     public static CompoundTag state() {

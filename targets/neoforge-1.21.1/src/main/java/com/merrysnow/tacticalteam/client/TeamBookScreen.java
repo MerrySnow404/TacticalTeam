@@ -21,12 +21,15 @@ public final class TeamBookScreen extends ApricityScreen {
     private String previous = "", pending = "";
     private boolean dirty = true;
     private TabletMap map = new TabletMap(8);
-    private String lastChart = "";
+    private String lastChart = "", displayedLesson = "";
+    private final TabletHints hints = new TabletHints();
     private final TabletVisuals visuals = new TabletVisuals();
 
     static TeamBookScreen fieldMap() {
         TeamBookScreen book = new TeamBookScreen("screens/tacticalteam/team_book.html");
         book.page = 1;
+        var player = Minecraft.getInstance().player;
+        if (player != null && !player.isSpectator()) TeamWire.send("tablet_open", null, "");
         return book;
     }
 
@@ -77,6 +80,11 @@ public final class TeamBookScreen extends ApricityScreen {
         return super.keyPressed(key, scan, modifiers);
     }
 
+    @Override public void mouseMoved(double x, double y) {
+        super.mouseMoved(x, y);
+        hints.move(x, y);
+    }
+
     private net.minecraft.locale.Language renderedLanguage;
 
     @Override public void render(GuiGraphics g, int x, int y, float partial) {
@@ -92,6 +100,13 @@ public final class TeamBookScreen extends ApricityScreen {
                 dirty = true;
                 if (newPanel) {
                     doc.getElementById("back").addEventListener("click", e -> onClose());
+                    doc.getElementById("manual").addEventListener("click", e -> manual(switch (page) {
+                        case 1 -> "map";
+                        case 2 -> "sync";
+                        case 3 -> "settings";
+                        default -> state.getString("team").isEmpty() ? "start" : "roster";
+                    }));
+                    doc.getElementById("airHelp").addEventListener("click", e -> manual("drone"));
                     doc.getElementById("scale").addEventListener("click", e -> {
                         map = map.next();
                         dirty = true;
@@ -123,6 +138,11 @@ public final class TeamBookScreen extends ApricityScreen {
                     });
                 }
             }
+            String lesson = FieldDialogue.tabletLine();
+            if (!lesson.equals(displayedLesson)) {
+                displayedLesson = lesson;
+                dirty = true;
+            }
             FlightAction current = flightAction();
             if (list != null && (dirty || state != TeamWire.state() || flight != current)) {
                 flight = current;
@@ -135,6 +155,7 @@ public final class TeamBookScreen extends ApricityScreen {
         if (doc != null && !doc.isDisposed() && panel != null && state != null && minecraft.player != null) {
             if (page == 0 && !state.getString("team").isEmpty()) visuals.portraits(g, doc, panel, minecraft);
             if (page == 1 && !state.getString("team").isEmpty()) visuals.terrain(doc, map, minecraft);
+            hints.draw(g, doc);
         }
     }
 
@@ -175,6 +196,17 @@ public final class TeamBookScreen extends ApricityScreen {
         });
     }
 
+    private void manual(String topic) {
+        pending = "";
+        minecraft.setScreen(new FieldManual(this, topic));
+    }
+
+    private String help(String topic) { return button("!", "help", () -> manual(topic)); }
+
+    private String locked(String label, String reason) {
+        return "<button class='locked' data-tip='" + reason + "'>" + safe(label) + "</button>";
+    }
+
     private String cmd(String label, String action) { return send(label,action,"",""); }
     private String row(String name, String controls) {
         return "<div class='row'><span class='name'>"+safe(name)+"</span>"+controls+"</div>";
@@ -196,6 +228,9 @@ public final class TeamBookScreen extends ApricityScreen {
         d.getElementById("brand").setTextContent(I18n.get("item.tacticalteam.tactical_tablet"));
         d.getElementById("hudMode").setTextContent("HUD  /  " + I18n.get("tt.hud.value." + HudOptions.MODE.value()));
         boolean bench = flight == FlightAction.LAUNCH || flight == FlightAction.COOLDOWN;
+        d.getElementById("manual").setTextContent(I18n.get("tt.manual.entry"));
+        d.getElementById("airHelp").setClassName(bench ? "help" : "hidden");
+        d.getElementById("flight").setAttribute("data-tip", flight == FlightAction.COOLDOWN ? "flight" : "");
         d.getElementById("bench").setAttribute("class", bench ? "" : "hidden");
         d.getElementById("bench").setTextContent(t("无人机整备", "Drone bench"));
         Element flightButton = d.getElementById("flight");
@@ -225,6 +260,7 @@ public final class TeamBookScreen extends ApricityScreen {
         for (int i=0; i<4; i++) {
             String style = i == page ? "tab active" : inTeam ? "tab" : "tab locked";
             d.getElementById("tab"+i).setAttribute("class", style);
+            d.getElementById("tab"+i).setAttribute("data-tip", !inTeam && i != 0 ? "locked" : "");
         }
         d.getElementById("title").setTextContent(title(page));
         d.getElementById("players").setTextContent(inTeam ? rows("players").size()+t(" 人", " P") : "");
@@ -245,6 +281,10 @@ public final class TeamBookScreen extends ApricityScreen {
         d.getElementById("feedback").setTextContent(readOnly() ? feedback("spectator") :
                 !pending.isEmpty() ? t("再次点击以确认操作", "Click again to confirm") :
                 showHint ? hint : feedback(result));
+        boolean speaking = !displayedLesson.isEmpty() && !readOnly() && pending.isEmpty() && (result.isEmpty() || "ok".equals(result));
+        d.getElementById("coords").setClassName(speaking ? "hidden" : "");
+        d.getElementById("feedback").setClassName(speaking ? "dialogue" : "");
+        if (speaking) d.getElementById("feedback").setTextContent(displayedLesson);
         actions.clear();
         String html;
         if (state.isEmpty()) html = label(I18n.get("tt.empty.state"));
@@ -381,9 +421,9 @@ public final class TeamBookScreen extends ApricityScreen {
         if (active > 0) {
             control = cmd(t("结束观察", "End survey")+" · "+(active+19)/20+" s", "survey_stop");
         } else if (cooldown > 0) {
-            control = "<span class='hint'>"+t("冷却 ", "Cooldown ")+(cooldown+19)/20+" s</span>";
+            control = locked(t("冷却 ", "Cooldown ")+(cooldown+19)/20+" s", "survey");
         } else if (!minecraft.options.getCameraType().isFirstPerson()) {
-            control = "<span class='hint'>"+t("请切换至第一人称", "Use first person")+"</span>";
+            control = locked(t("请切换至第一人称", "Use first person"), "survey");
         } else {
             control = button(t("伴飞观察", "Survey view"), "active", () -> {
                 TeamWire.send("survey", null, "");
@@ -496,10 +536,14 @@ public final class TeamBookScreen extends ApricityScreen {
         } else if (rows("signals").isEmpty()) {
             out.append(t("在共享地图中分配标记", "Assign a waypoint on the field map"));
         } else {
-            if (leader()) out.append(send(t("发送信号", "Send pulse"),"pulse","",session));
+            if (leader() && !readOnly()) {
+                String pulse = t("发送信号", "Send pulse");
+                boolean ready = rows("signals").stream().anyMatch(s -> "ready".equals(s.getString("status")));
+                out.append(ready ? send(pulse,"pulse","",session) : locked(pulse, "pulse"));
+            }
         }
         if (leader() && !rows("signals").isEmpty()) out.append(send(t("全部取消", "Cancel all"),"cancel","",session));
-        out.append("</div>").append(label(t("小队支援", "Support")));
+        out.append("</div><div class='label'>").append(t("小队支援", "Support")).append(help("support")).append("</div>");
         for (CompoundTag s : rows("support")) out.append(supportRow(s));
         out.append(label(t("通信", "Comms")));
         for (CompoundTag c : rows("comm")) out.append(row(SquadHud.caption(c),
@@ -510,8 +554,9 @@ public final class TeamBookScreen extends ApricityScreen {
     private String supportRow(CompoundTag s) {
         String action = s.getString("action");
         long left = s.getLong("cooldown");
-        String control = !s.getBoolean("unlocked") ? "<span class='hint'>"+t("未解锁", "Locked")+"</span>"
-                : left > 0 ? "<span class='accent'>"+(left+19)/20+" s</span>" : send(t("请求", "Request"),"support","",action);
+        int level = switch (action) { case "discover" -> 1; case "share_supply" -> 2; default -> 3; };
+        String control = !s.getBoolean("unlocked") ? locked(t("未解锁", "Locked"), "level" + level)
+                : left > 0 ? locked((left+19)/20+" s", "cooldown") : send(t("请求", "Request"),"support","",action);
         String title = I18n.get("tt.support."+action);
         if ("discover".equals(action) && s.getBoolean("unlocked")) {
             title += t(" · 已发现 ", " · Explored ") + state.getInt("areaCount");
@@ -540,7 +585,8 @@ public final class TeamBookScreen extends ApricityScreen {
 
     private String settings() {
         if (readOnly()) return label(feedback("spectator"));
-        StringBuilder out = new StringBuilder(label(t("指令范围", "Command scope"))).append("<div class='tools'>");
+        StringBuilder out = new StringBuilder("<div class='label'>").append(t("指令范围", "Command scope"))
+                .append(help("orders")).append("</div><div class='tools'>");
         for (String key : List.of("all","dawn","dusk")) {
             long members = rows("maids").stream().filter(m -> "all".equals(key) || key.equals(m.getString("group"))).count();
             out.append(scope(key,"",I18n.get("tt."+key)+"  /  "+members));
@@ -552,7 +598,8 @@ public final class TeamBookScreen extends ApricityScreen {
         }
         else out.append(t("仅队长可更改阵型", "Only the leader can change formation"));
         out.append("</div>").append(label(t("小队面板", "Squad HUD"))).append("<div class='tools options'>");
-        for (HudOptions option : HudOptions.values()) {
+        for (HudOptions option : List.of(HudOptions.MODE, HudOptions.SIZE, HudOptions.SIDE,
+                HudOptions.MARKERS, HudOptions.SUBTITLES, HudOptions.TONE)) {
             String key = option.value();
             String name = switch (option) {
                 case MODE -> t("显示", "Mode");
@@ -561,6 +608,7 @@ public final class TeamBookScreen extends ApricityScreen {
                 case MARKERS -> t("标记", "Markers");
                 case SUBTITLES -> t("字幕", "Captions");
                 case TONE -> t("语气", "Tone");
+                case GUIDANCE -> I18n.get("tt.manual.guidance");
             };
             String prefix = switch (key) {
                 case "on" -> "● ━  "; case "off" -> "━ ○  ";

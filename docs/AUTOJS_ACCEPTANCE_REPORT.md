@@ -1,5 +1,13 @@
 # Tactical Team AutoJS 实机验收记录
 
+## 2026-12-24 · 战术手册、首次对白与进度树
+
+NeoForge 1.21.1 / JDK 21，最终 `clean build verifyHotDebug` 通过，112 项单测通过，主包 1220713 B。AutoJS 1.0.2 独立 Rhino，28641，`status` 确认 client 和集成服 server。两个新建单人生存平坦世界 `tt-guide-test-2412a/b`，均启用后台模式，入世界前后和关闭界面后检查鼠标未抓取、GLFW NORMAL、静音、不因失焦暂停。
+
+- 首轮 client 用 `KeyMapping.click(mc.options.keyUse.getKey())` 开平板，读取 `getLinkedDocument()`、点击 DOM。顶栏及专题入口能跳到初次组队、地图、协作、指令和无人机章节，Esc 返回原页。切换中文后检查手册、对白开关及 `Screen.getTooltipFromItem`，无人机显示 120 秒、48 格、标准侦察，两个物品提示均带当前键位。重新打开、解绑再编入不重复首次对白。L 键打开原版进度树。107 次调用中 1 次在重载后界面出现前提前读 DOM，待界面出现后重试成功。首轮发现英文长对白截断，修改换行后重新构建、重启复验。
+- 最终轮 server 用 `item replace` 和新建真实 EntityMaid「Mira」作为夹具。开平板、建队、点击编入后分别出现本人和 Mira 的对白，854×480 截图确认两行完整；调用 `screen.mouseMoved` 后等待 750 ms 检查灰色页签和 1 级支援按钮的自绘提示，支援旁 ! 直达 Support & rescue。V 标记，TeamWire `go` 后状态为 arrived；区域发现返回 ok；分配后 B 就绪，`pulse` 返回 ok。对测试女仆施加游戏内伤害进入倒地，玩家完成 `rescue`，再用无人机放飞召回。server `getOrStartProgress(...).isDone()` 依次读到 root、tablet、open、team、bind、arrive、mark、pulse、support、rescue、drone、flight 全部 12 项完成。最终轮 `isError=false`、`ok=true`，diagnostics 仅后台模式信息。
+- 未测多人、专服、实体键鼠、纯手工合成和其他分辨率。使用原版配方书解锁提示，未替换原版进度 UI。两次均 `mc.stop()` 正常退出。
+
 ## 2026-12-24 · 战术平板物品入口
 
 NeoForge 1.21.1 / JDK 21，`clean build verifyHotDebug` 通过，111 项单测通过。AutoJS 1.0.2 独立 Rhino，28641，`status` 确认 client 和单人集成服 server，新建生存世界 `acceptance-tablet-item-2412a`。入世界前后 `AutoJS.background(true)`，鼠标未抓取、GLFW NORMAL、静音、失焦不暂停。100 次 status / eval_js 回读 `isError=false`、`ok=true`，diagnostics 仅后台模式信息。
@@ -2762,6 +2770,14 @@ var mc=Java.loadClass("net.minecraft.client.Minecraft").getInstance(); mc.stop()
 - 实测（隔离世界 `acceptance-c07-view-01`，单人 Dev，无真实 P2）：生存经真实 V 建标后用真实 H 切旁观查看该标记，地图只读、无 Assign/Remove 写按钮（`buttonCount=0`，`Spectators have read-only access`）；旁观下 `mark`/`unmark`/`assign`/`ready`/`cancel`/`pulse` 均返回 `result=spectator`，server 标记与 signals 完全未变。
 - 恢复与限制：切回生存无延迟重发/轮盘，地图按钮恢复且可正常 Remove/重建；仅单人集成服、GLFW/API 与 AUI DOM 输入，未声明其他操作的服务端权限已覆盖，缺真实 P2 旁观查看 P1 共享标记与跨玩家同步。
 - 3 条探针异常原样保留：`010-server-initial`、`043-map-dom-spectator`、`047-h-close-book-spectator`（脚本错误，重试成功）；**C07 保持待测**。
+
+## 67. 新手引导文案重写与中英排版复测（局部验证；2026-12-24）
+- 按用户给出的原句设置首次打开平板“现在我该创建自己的战术小队了。”与首次编入“队长，我们可以通过你的指令轮盘来协作配合。”；同步重写中英文手册、进度、悬浮提示和物品 Tooltip，去掉闲聊式、故事化和卖萌表达。仅 NeoForge 1.21.1 文案及对应 README 说明变更，未改引导逻辑。
+- JDK 21 执行 `clean build verifyHotDebug --offline --console=plain`，`BUILD SUCCESSFUL`；112 tests / 0 failures / 0 errors。
+- 重启客户端，AutoJS 1.0.2 / Rhino，端点 28641，隔离世界 `tt-copy-final-2412`。后台鼠标保护保持开启，回读 `isMouseGrabbed=false`。真实使用物品打开平板、创建小队、生成并编入女仆，中文底栏逐字显示上述两句，854×480 截图未见截断。
+- 检查中文手册开始页、编成页、无人机页；英文同页及无人机长文区域无横向溢出，滚动区回读 `scrollHeight=366`、`clientHeight=307`。英文资源重载首张截图包含加载遮罩，等待完成后重拍确认。两个物品的真实 Tooltip 组件均有完整翻译，最长行 275 像素。
+- 2026-12-25 补测（NeoForge 1.21.1，AutoJS 1.0.2 / Rhino）：删除获得平板的对白后，在隔离世界 `tt-no-pickup-2512` 用 server `item replace` 发放平板，`field/tablet` 进度已完成，client `TeamWire.state()` 无 `lesson`。用 `KeyMapping.click` 首次打开，`feedback` 显示 `Me  /  Now I should create my own tactical squad.`。
+- 本项仅为文案和局部 UI 复测，不改变 G08 或其他验收条目状态。恢复 `en_us`，正常 `mc.stop()` 关闭客户端；临时脚本、截图和两个文案测试世界均已清理。
 
 ## 66. c07-policy-02 C07 旁观策略/限流间隔单人补测归档（C07 仍待测；2026-12-17；作者：MerrySnow）
 > 本节归档 `acceptance-runs/c07-policy-02/`（`C07_policy_notes.md`、`evidence/`、`scripts/`、`build/` 与 2 张 PNG）；仅单客户端 Dev 旁观策略与限流间隔子场景，**不宣称 C07 通过**，不改代码/EULA/模型/历史，未重跑；全 73 唯一仍 **20 通过 / 49 待测 / 4 阻塞 / 0 失败**。

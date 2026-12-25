@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="aui-viewport" content="mode=fixed,width=960,height=540,scale=fit,min-zoom=0.75,max-zoom=1.5,user-scalable=true">
+<meta name="aui-mouse-events" content="intercept">
+<style>
+* { box-sizing:border-box; font-family:"Microsoft YaHei", sans-serif }
+body { margin:0; background:#03080c88; color:#e4eff5; font-size:16px }
+main { position:absolute; width:960px; height:540px; background-image:url('tablet.png') }
+header,footer,.heading { display:flex; align-items:center; gap:20px; position:absolute }
+header { left:97px; top:32px; height:41px; width:806px }
+#brand { font-size:21px; font-weight:bold }
+.serial { color:#84a6bb; flex:1; font-size:14px }
+#folio { color:#ffcf64; font-weight:bold }
+nav { position:absolute; left:54px; top:93px; width:227px; height:358px }
+button { color:#d5e9f4; background:#1a3040; padding:6px 12px; font-size:15px; white-space:nowrap; border:1px solid #446175; border-radius:2px }
+nav button { width:227px; text-align:left; height:41px; margin-bottom:4px; border:0; border-left:3px solid #47718c; background:#152935 }
+nav .selected { color:#ffdb84; background:linear-gradient(90deg,#664f22,#232c31); border-left:4px solid #ffbd42; font-weight:bold }
+button:hover { color:#0e1d28; background:#f5d684 }
+.heading { left:298px; top:93px; height:43px; width:607px; background:#203b4d; border-top:2px solid #84cfff; padding:0 15px }
+#title { font-size:21px; font-weight:bold }
+#article { position:absolute; left:298px; top:143px; width:618px; height:307px; padding-right:11px; overflow-y:auto }
+section { padding:10px 16px; background:#101f2bec; margin-bottom:6px; border-left:2px solid #3c6276; font-size:16px; line-height:23px }
+.topic { font-weight:bold; color:#ffcf64; font-size:17px; margin-bottom:4px }
+footer { left:54px; top:464px; height:44px; width:850px; justify-content:space-between }
+</style></head><body><main>
+<header><span id="brand"></span><span class="serial">TT   /   FIELD MANUAL</span><span id="folio"></span></header>
+<nav><button id="start"></button><button id="roster"></button><button id="orders"></button><button id="map"></button><button id="sync"></button><button id="support"></button><button id="drone"></button><button id="settings"></button></nav>
+<div class="heading"><span id="title"></span></div>
+<div id="article">
+<section><div class="topic" id="line1"></div><div id="line2"></div></section>
+<section><div class="topic" id="line3"></div><div id="line4"></div></section>
+<section><div class="topic" id="line5"></div><div id="line6"></div></section>
+</div>
+<footer><button id="guidance"></button><button id="back"></button></footer>
+</main></body></html>
