@@ -23,7 +23,7 @@ public final class TeamBookScreen extends ApricityScreen {
     private String previous = "", pending = "";
     private boolean dirty = true;
     private TabletMap map = new TabletMap(8);
-    private String lastChart = "", displayedLesson = "";
+    private String lastChart = "";
     private final TabletHints hints = new TabletHints();
     private final TabletVisuals visuals = new TabletVisuals();
 
@@ -120,7 +120,6 @@ public final class TeamBookScreen extends ApricityScreen {
                         case STATS -> "stats";
                         default -> state.getString("team").isEmpty() ? "start" : "roster";
                     }));
-                    doc.getElementById("airHelp").addEventListener("click", e -> manual("drone"));
                     doc.getElementById("scale").addEventListener("click", e -> {
                         map = map.next();
                         dirty = true;
@@ -141,21 +140,13 @@ public final class TeamBookScreen extends ApricityScreen {
                     tab.setTextContent("0"+(i+1)+"   "+title(i));
                     if (!newPanel) continue;
                     tab.addEventListener("click", e -> {
-                        if (n != 0 && n != STATS && state.getString("team").isEmpty()) {
-                            doc.getElementById("feedback").setTextContent(I18n.get("tt.empty.locked"));
-                            return;
-                        }
+                        if (n != 0 && n != STATS && state.getString("team").isEmpty()) return;
                         page = n;
                         pending = "";
                         panel.setScrollTop(0);
                         dirty = true;
                     });
                 }
-            }
-            String lesson = FieldDialogue.tabletLine();
-            if (!lesson.equals(displayedLesson)) {
-                displayedLesson = lesson;
-                dirty = true;
             }
             FlightAction current = flightAction();
             if (list != null && (dirty || state != TeamWire.state() || flight != current)) {
@@ -245,8 +236,8 @@ public final class TeamBookScreen extends ApricityScreen {
         d.getElementById("brand").setTextContent(I18n.get("item.tacticalteam.tactical_tablet"));
         d.getElementById("hudMode").setTextContent("HUD  /  " + I18n.get("tt.hud.value." + HudOptions.MODE.value()));
         boolean bench = flight == FlightAction.LAUNCH || flight == FlightAction.COOLDOWN;
-        d.getElementById("manual").setTextContent(I18n.get("tt.manual.entry"));
-        d.getElementById("airHelp").setClassName(bench ? "help" : "hidden");
+        d.getElementById("topbar").setClassName(bench ? "compact" : "");
+        d.getElementById("manual").setTextContent(I18n.get("tt.manual.title"));
         d.getElementById("flight").setAttribute("data-tip", flight == FlightAction.COOLDOWN ? "flight" : "");
         d.getElementById("bench").setAttribute("class", bench ? "" : "hidden");
         d.getElementById("bench").setTextContent(t("无人机整备", "Drone bench"));
@@ -281,29 +272,11 @@ public final class TeamBookScreen extends ApricityScreen {
             d.getElementById("tab"+i).setAttribute("data-tip", locked ? "locked" : "");
         }
         d.getElementById("title").setTextContent(title(page));
-        d.getElementById("players").setTextContent(inTeam ? rows("players").size()+t(" 人", " P") : "");
-        d.getElementById("maids").setTextContent(inTeam ? rows("maids").size()+t(" 女仆", " M") : "");
-        d.getElementById("badges").setTextContent(inTeam ? "LV. "+Integer.bitCount(state.getInt("badges")) : "");
         d.getElementById("formation").setTextContent(inTeam ? t("阵型  /  ", "FORMATION  /  ")+formation(state.getString("formation")) : "");
         d.getElementById("back").setTextContent(t("ESC  返回", "ESC  Back"));
-        var player = minecraft.player;
-        d.getElementById("coords").setTextContent(player == null ? "" :
-                "X " + player.getBlockX() + "   Y " + player.getBlockY() + "   Z " + player.getBlockZ());
         String invite = state.getString("invite");
         long remaining = state.getLong("until") - state.getLong("now");
         boolean invited = !invite.isEmpty() && remaining > 0;
-        String result = state.getString("result");
-        boolean showHint = result.isEmpty() || "refresh".equals(state.getString("action"))
-                || (!inTeam && "ok".equals(result) && (invited || !"decline".equals(state.getString("action"))));
-        String hint = state.isEmpty() ? "" : I18n.get(inTeam ? "tt.empty.tip" : "tt.empty.locked");
-        d.getElementById("feedback").setTextContent(readOnly() ? feedback("spectator") :
-                !pending.isEmpty() ? t("再次点击以确认操作", "Click again to confirm") :
-                showHint ? hint : feedback(result));
-        if (statistics) d.getElementById("feedback").setTextContent(t("本存档个人累计 · 换队后保留", "Personal totals in this world · Kept across squads"));
-        boolean speaking = !statistics && !displayedLesson.isEmpty() && !readOnly() && pending.isEmpty() && (result.isEmpty() || "ok".equals(result));
-        d.getElementById("coords").setClassName(speaking ? "hidden" : "");
-        d.getElementById("feedback").setClassName(speaking ? "dialogue" : "");
-        if (speaking) d.getElementById("feedback").setTextContent(displayedLesson);
         actions.clear();
         String html;
         if (state.isEmpty()) html = label(I18n.get("tt.empty.state"));
@@ -486,20 +459,6 @@ public final class TeamBookScreen extends ApricityScreen {
         return out.toString();
     }
 
-    private String feedback(String result) {
-        String action = state.getString("action");
-        if (!"ok".equals(result)) return CommandFeedback.rejection(action, result);
-        return switch (action) {
-            case "bind" -> t("女仆已编入", "Companion added");
-            case "mark" -> t("已共享标记", "Waypoint shared");
-            case "pulse" -> t("信号已发送", "Pulse sent");
-            case "formation" -> t("阵型已更新", "Formation updated");
-            case "invite" -> t("邀请已发送，30 秒内有效", "Invitation sent · valid for 30 seconds");
-            case "decline" -> t("已拒绝邀请", "Invitation declined");
-            default -> t("操作成功", "Done");
-        };
-    }
-
     private String signals() {
         String session = state.getString("signalId");
         long remaining = state.getLong("prepareUntil") - state.getLong("now");
@@ -604,7 +563,7 @@ public final class TeamBookScreen extends ApricityScreen {
     }
 
     private String settings() {
-        if (readOnly()) return label(feedback("spectator"));
+        if (readOnly()) return label(I18n.get("tt.reject.spectator"));
         StringBuilder out = new StringBuilder("<div class='label'>").append(t("指令范围", "Command scope"))
                 .append(help("orders")).append("</div><div class='tools'>");
         for (String key : List.of("all","dawn","dusk")) {

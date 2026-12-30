@@ -34,8 +34,6 @@ public final class FieldDialogue {
         return "on".equals(HudOptions.GUIDANCE.value()) && "on".equals(HudOptions.SUBTITLES.value());
     }
 
-    static String tabletLine() { return remaining > 0 && enabled() ? speaker + "  /  " + line : ""; }
-
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (remaining <= 0 || !enabled() || mc.player == null || mc.player.isSpectator()) {
@@ -44,7 +42,6 @@ public final class FieldDialogue {
             return;
         }
         if (mc.screen != null || mc.options.hideGui || DroneView.camera() != null || TabletInHand.raising()) {
-            if (mc.screen instanceof TeamBookScreen) remaining--;
             remove();
             return;
         }

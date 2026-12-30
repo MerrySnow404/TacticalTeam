@@ -3,7 +3,7 @@ package com.merrysnow.tacticalteam.client;
 import net.minecraft.nbt.CompoundTag;
 
 record TabletMap(int grid) {
-    static final int WIDTH = 488, HEIGHT = 238;
+    static final int WIDTH = 488, HEIGHT = 288;
     record Pin(int x, int z, boolean edge) {
         String direction() {
             if (x <= 14 || x >= WIDTH - 14) return x < WIDTH / 2 ? "◀" : "▶";

@@ -25,9 +25,10 @@ class TabletMapTest {
         point.putBoolean("same", true);
         point.putDouble("x", -2.5);
         point.putDouble("z", 12);
-        assertEquals(new TabletMap.Pin(284, 79, false), map.project(point, -10.5, 20));
-        assertEquals(new TabletMap.Pin(264, 99, false), map.next().project(point, -10.5, 20));
-        assertEquals(new TabletMap.Pin(254, 109, false), map.next().next().project(point, -10.5, 20));
+        assertEquals(new TabletMap.Pin(244, 144, false), map.project(point, -2.5, 12));
+        assertEquals(new TabletMap.Pin(284, 104, false), map.project(point, -10.5, 20));
+        assertEquals(new TabletMap.Pin(264, 124, false), map.next().project(point, -10.5, 20));
+        assertEquals(new TabletMap.Pin(254, 134, false), map.next().next().project(point, -10.5, 20));
         assertEquals(map, map.next().next().next());
     }
 
@@ -50,8 +51,8 @@ class TabletMapTest {
         assertNull(map.project(point, 0, 0));
         point.remove("state");
         for (int sign : new int[]{-1, 1}) {
-            assertEquals(new TabletMap.Pin(244 + sign * 230, 119 - sign * 23, true), map.project(point, -100 * sign, 10 * sign));
-            assertEquals(new TabletMap.Pin(244, 119 + sign * 107, true), map.project(point, 0, -100 * sign));
+            assertEquals(new TabletMap.Pin(244 + sign * 230, 144 - sign * 23, true), map.project(point, -100 * sign, 10 * sign));
+            assertEquals(new TabletMap.Pin(244, 144 + sign * 132, true), map.project(point, 0, -100 * sign));
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.merrysnow.tacticalteam.client;
 
 import static com.merrysnow.tacticalteam.client.DroneCanvas.*;
+import static com.merrysnow.tacticalteam.client.TabletMap.HEIGHT;
+import static com.merrysnow.tacticalteam.client.TabletMap.WIDTH;
 
 import com.sighs.apricityui.element.Canvas;
 import com.sighs.apricityui.init.Document;
@@ -21,7 +23,7 @@ final class TabletVisuals {
     private int modelTick = -1;
     private Canvas instrument;
     private String instrumentState = "";
-    private final BufferedImage ground = new BufferedImage(122, 60, BufferedImage.TYPE_INT_RGB);
+    private final BufferedImage ground = new BufferedImage(WIDTH / 4, HEIGHT / 4, BufferedImage.TYPE_INT_RGB);
     private int terrainTick = -1, lastGrid;
     private Canvas surface;
 
@@ -82,17 +84,19 @@ final class TabletVisuals {
         TabletDashboard.sampleTerrain(mc.level, ground, mc.player.getX(), mc.player.getZ(), lastGrid / 10.0);
         var a = new DroneCanvas(canvas,false);
         a.c.setImageSmoothingEnabled(false);
-        a.c.drawImage(ground,0,-1,488,240);
-        a.rect(0,0,488,238,"#07192973");
-        for (int x = 4; x < 488; x += 40) a.rect(x,0,1,238,"#bcf2ff35");
-        for (int y = 39; y < 238; y += 40) a.rect(0,y,488,1,"#bcf2ff35");
-        a.ring(244,119,80,"#c9faff72",1);
-        a.ring(244,119,16,"#d9faffb0",1);
-        a.path(WHITE,1.5,14,212,14,217,54,217,54,212);
-        a.label(lastGrid+" m",14,201,12,WHITE);
-        a.mid("N",244,14,14,WHITE);
+        int cx = WIDTH / 2, cy = HEIGHT / 2;
+        a.c.drawImage(ground,0,0,WIDTH,HEIGHT);
+        a.rect(0,0,WIDTH,HEIGHT,"#07192973");
+        for (int x = cx % 40; x < WIDTH; x += 40) a.rect(x,0,1,HEIGHT,"#bcf2ff35");
+        for (int y = cy % 40; y < HEIGHT; y += 40) a.rect(0,y,WIDTH,1,"#bcf2ff35");
+        a.ring(cx,cy,80,"#c9faff72",1);
+        a.ring(cx,cy,16,"#d9faffb0",1);
+        int baseline = HEIGHT - 21;
+        a.path(WHITE,1.5,14,baseline-5,14,baseline,54,baseline,54,baseline-5);
+        a.label(lastGrid+" m",14,baseline-16,12,WHITE);
+        a.mid("N",cx,14,14,WHITE);
         a.c.save();
-        a.c.translate(244,119);
+        a.c.translate(cx,cy);
         a.c.rotate(Math.toRadians(mc.player.getYRot()));
         a.path("#adf6ff38",0,0,0,-28,52,0,60,28,52);
         a.path(WHITE,0,0,11,-7,-7,0,-4,7,-7);
