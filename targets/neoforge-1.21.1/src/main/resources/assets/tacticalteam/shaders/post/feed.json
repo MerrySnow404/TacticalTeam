@@ -1,7 +1,12 @@
 {
-  "targets": ["sensor"],
+  "targets": ["sensor", "heat"],
   "passes": [
-    {"name":"tacticalteam:sensor", "intarget":"minecraft:main", "outtarget":"sensor"},
+    {"name":"tacticalteam:sensor", "intarget":"minecraft:main", "outtarget":"sensor",
+      "auxtargets":[
+        {"name":"HeatDepth", "id":"heat:depth"},
+        {"name":"WorldDepth", "id":"minecraft:main:depth"}
+      ]
+    },
     {"name":"blit", "intarget":"sensor", "outtarget":"minecraft:main"}
   ]
 }
