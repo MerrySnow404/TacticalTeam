@@ -11,6 +11,8 @@ Every `targets/<loader>-<minecraft-version>/` directory must contain both `gradl
 ```properties
 # ci.enabled defaults to true when omitted, but set it explicitly for reviewability.
 ci.enabled=true
+# Optional. Opt in to GitHub commit pre-releases (default false); requires ci.enabled=true.
+ci.release=false
 # Required. The Temurin JDK major version used by this target's Gradle build.
 ci.java=21
 # Optional. Network-related Gradle failures are retried; allowed values are 1 through 5.

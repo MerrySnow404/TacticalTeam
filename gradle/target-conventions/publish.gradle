@@ -21,6 +21,22 @@ def curseforgeProjectId = providers.provider { findProperty('publish_curseforge_
 def modrinthProjectId = providers.provider { findProperty('publish_modrinth_project_id')?.toString() }
         .orElse(providers.environmentVariable('MODRINTH_PROJECT_ID'))
 
+tasks.register('stageCommitRelease', Sync) {
+    def commit = providers.gradleProperty('releaseCommit').getOrElse('')
+    inputs.property('releaseCommit', commit)
+    doFirst {
+        if (!(commit ==~ /[0-9a-f]{40}/)) {
+            throw new GradleException('stageCommitRelease requires -PreleaseCommit=<full commit SHA>.')
+        }
+    }
+    from publishFile
+    into layout.buildDirectory.dir('commit-release')
+    rename { "${mod_id}-${projectDir.name}-${project.version}-${commit.take(12)}.jar" }
+    if (tasks.findByName('verifyReobfuscatedJar') != null) {
+        dependsOn 'verifyReobfuscatedJar'
+    }
+}
+
 publishMods {
     file = publishFile
     changelog = providers.environmentVariable('PUBLISH_CHANGELOG').getOrElse('See the project changelog for details.')

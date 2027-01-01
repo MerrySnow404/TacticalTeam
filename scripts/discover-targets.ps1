@@ -3,7 +3,9 @@ param(
     [string] $TargetsRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) 'targets'),
 
     [AllowEmptyCollection()]
-    [string[]] $ChangedFiles
+    [string[]] $ChangedFiles,
+
+    [switch] $ReleaseOnly
 )
 
 Set-StrictMode -Version Latest
@@ -63,6 +65,14 @@ foreach ($directory in Get-ChildItem -LiteralPath $TargetsRoot -Directory | Sort
         continue
     }
 
+    if ($ReleaseOnly) {
+        $release = if ($properties.ContainsKey('ci.release')) { $properties['ci.release'] } else { 'false' }
+        if ($release -notin @('true', 'false')) {
+            throw "Target '$($directory.Name)' has invalid ci.release '$release'; use true or false"
+        }
+        if ($release -eq 'false') { continue }
+    }
+
     $javaVersion = 0
     if (-not $properties.ContainsKey('ci.java') -or
         $properties['ci.java'] -notmatch '^[1-9][0-9]*$' -or
@@ -86,6 +96,7 @@ foreach ($directory in Get-ChildItem -LiteralPath $TargetsRoot -Directory | Sort
 }
 
 if ($entries.Count -eq 0) {
+    if ($ReleaseOnly) { throw 'No enabled targets with ci.release=true found.' }
     throw 'No enabled targets found. Set ci.enabled=true for at least one target.'
 }
 

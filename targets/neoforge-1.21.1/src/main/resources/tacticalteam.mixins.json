@@ -21,6 +21,7 @@
   ],
   "client": [
     "SurveyCameraMixin",
+    "DownedPoseMixin",
     "DroneHeatMixin"
   ],
   "injectors": {

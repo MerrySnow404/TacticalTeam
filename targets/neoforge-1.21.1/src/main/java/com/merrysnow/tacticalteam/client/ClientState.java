@@ -2,6 +2,8 @@ package com.merrysnow.tacticalteam.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 
 public final class ClientState {
     private static volatile CompoundTag latest = new CompoundTag();
@@ -22,6 +24,20 @@ public final class ClientState {
 
     public static CompoundTag state() {
         return latest.copy();
+    }
+
+    public static boolean isDown(String id, long now) {
+        return isDown(latest, id, now);
+    }
+
+    static boolean isDown(CompoundTag snapshot, String id, long now) {
+        if (!(snapshot.get("down") instanceof ListTag down)) return false;
+        for (Tag tag : down) {
+            if (tag instanceof CompoundTag row && id.equals(row.getString("id"))) {
+                return row.getLong("until") > now;
+            }
+        }
+        return false;
     }
 
     public static void radio(CompoundTag packet) {

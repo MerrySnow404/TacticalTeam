@@ -1,0 +1,101 @@
+name: Commit Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: commit-release-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: windows-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+      count: ${{ steps.targets.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: targets
+        shell: pwsh
+        run: |
+          $matrix = .\scripts\discover-targets.ps1 -ReleaseOnly
+          "matrix=$matrix" >> $env:GITHUB_OUTPUT
+          "count=$(@((ConvertFrom-Json $matrix).include).Count)" >> $env:GITHUB_OUTPUT
+
+  build:
+    needs: discover
+    name: Build ${{ matrix.target }} (JDK ${{ matrix.java }})
+    runs-on: windows-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build, test and stage production JAR
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+          ATTEMPTS: ${{ matrix.attempts }}
+        run: .\scripts\build-target.ps1 -Target $env:TARGET -Attempts $env:ATTEMPTS -ReleaseCommit $env:GITHUB_SHA
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}
+          path: targets/${{ matrix.target }}/build/commit-release/*.jar
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: [discover, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: release-*
+          path: jars
+          merge-multiple: true
+      - name: Publish commit pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EXPECTED: ${{ needs.discover.outputs.count }}
+        run: |
+          short=${GITHUB_SHA:0:12}
+          tag="commit-$short"
+          shopt -s nullglob
+          files=(jars/*-"$short".jar)
+          if [[ ${#files[@]} -ne $EXPECTED || $EXPECTED -eq 0 ]]; then
+            echo "Expected $EXPECTED production JARs, got ${#files[@]}" >&2
+            exit 1
+          fi
+
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            if [[ $draft == false ]]; then
+              echo "$tag is already published."
+              exit 0
+            fi
+          else
+            gh release create "$tag" --draft --prerelease --target "$GITHUB_SHA" \
+              --title "Tactical Team · $short" \
+              --notes "自动构建的测试版，未经完整游戏验收。[查看提交]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)"
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false
